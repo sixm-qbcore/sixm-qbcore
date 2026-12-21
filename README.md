@@ -7,13 +7,15 @@
 
 LeonidaMP is an independent GTA VI multiplayer platform. Join a roleplay city, host a private session with friends or build a community around your own rules.
 
-| Start here | First steps |
-| :--- | :--- |
-| **01　[PLAY](https://sixm.run/en/download)** | Install the Windows client, select **Play** and open **F8**. Browse cities, revisit favourites or connect directly. Compatible game files are required. |
-| **02　[HOST](https://sixm.run/en/artifacts)** | Get the Windows or Linux server package. Run `run.cmd` or `run.sh`, open the local admin panel on port **40180** and deploy the RP recipe with your [server key](https://sixm.run/en/keymaster). |
-| **03　[BUILD](https://sixm.run/en/developers)** | Read the [docs](https://sixm.run/en/docs), explore [scripts](https://sixm.run/en/scripts) and build custom gameplay with Luau and web interfaces. |
+## Downloads
 
-## [Download the RP resources](https://github.com/sixm-qbcore/sixm-qbcore/archive/refs/heads/main.zip)
+| Package | Direct download | Get started |
+| :--- | :--- | :--- |
+| **[Resources](https://github.com/sixm-qbcore/sixm-qbcore/tree/main/resources)** | [39 RP resources · ZIP](https://github.com/sixm-qbcore/sixm-qbcore/archive/refs/heads/main.zip) | Extract the repository and open the resources folder. |
+| **[SixM Client](https://github.com/sixm-qbcore/sixm-qbcore/tree/main/sixm)** | [Windows x64 · EXE](https://sixm.run/api/v1/launcher/cmxxen63s003now1j8gjcsena/download) | Install the launcher, select **Play** and press **F8** to join a city. |
+| **[Server Artifacts](https://github.com/sixm-qbcore/sixm-qbcore/tree/main/artifacts)** | [Windows · ZIP](https://sixm.run/api/v1/files/releases/1.0.4/server/leonidamp-artifact-196-windows-x86_64.zip) / [Linux · TAR.XZ](https://sixm.run/api/v1/files/releases/1.0.0-admin-875cdac28618/server/leonidamp-artifact-196-linux-x86_64.tar.xz) | Extract the server package and open the admin panel on port **40180**. |
+
+[Latest client](https://sixm.run/en/download) · [Latest server builds](https://sixm.run/en/artifacts) · [Server key](https://sixm.run/en/keymaster) · [Developer docs](https://sixm.run/en/docs)
 
 [Installation and 39 resources](https://github.com/sixm-qbcore/sixm-qbcore/tree/main/resources) · [Based on XEL](https://github.com/xel-framework/xel) · [Credits and licences](https://github.com/sixm-qbcore/sixm-qbcore/tree/main/resources#credits-and-licensing)
 
