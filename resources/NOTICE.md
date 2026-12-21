@@ -69,3 +69,9 @@ Recipients of a binary distribution may obtain its complete corresponding
 source, including local modifications and the scripts used to build and
 install it, free of charge from the distributor. The distributor will
 provide source access details alongside each binary release.
+
+## Resource licences
+
+- RP resources — [LGPL-3.0-or-later](LICENSE) and [source notices](NOTICE.md)
+- [Staff panel](leonidamp_staff/NOTICE.txt) and [core Staff bridge](leonidamp_core/server/staff_panel.luau) — [AGPL-3.0-or-later](leonidamp_staff/LICENSE.txt)
+- Keep the bundled asset licences and notices with redistributed copies.
