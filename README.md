@@ -17,7 +17,7 @@ LeonidaMP is an independent GTA VI multiplayer platform. Join a roleplay city, h
 
 [Latest client](https://sixm.run/en/download) · [Latest server builds](https://sixm.run/en/artifacts) · [Server key](https://sixm.run/en/keymaster) · [Developer docs](https://sixm.run/en/docs)
 
-[Installation and 39 resources](https://github.com/sixm-qbcore/sixm-qbcore/tree/main/resources) · [Based on XEL](https://github.com/xel-framework/xel) · [Credits and licences](https://github.com/sixm-qbcore/sixm-qbcore/tree/main/resources#credits-and-licensing)
+[Installation and 39 resources](https://github.com/sixm-qbcore/sixm-qbcore/tree/main/resources) · [Credits and licences](https://github.com/sixm-qbcore/sixm-qbcore/blob/main/LICENSING.md)
 
 ## Inside a city
 

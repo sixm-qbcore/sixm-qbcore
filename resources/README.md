@@ -12,7 +12,7 @@
 
 ## Credits and licensing
 
-Based on [XEL](https://github.com/xel-framework/xel), adapted for LeonidaMP. See [source notices](NOTICE.md) and [LGPL-3.0-or-later](LICENSE). The [Staff panel](leonidamp_staff/NOTICE.txt) and [core Staff bridge](leonidamp_core/server/staff_panel.luau) use [AGPL-3.0-or-later](leonidamp_staff/LICENSE.txt). Retain bundled asset licences and notices.
+You can use, edit and share these resources under their [applicable licences and credits](../LICENSING.md). Please keep them free for the community.
 
 ## Directory
 
