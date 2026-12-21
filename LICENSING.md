@@ -1,7 +1,14 @@
 # SixM / Resource licensing
 
-Please keep these resources free and share the official download instead of reselling copies. This is a community request. It adds no restrictions to the licences below.
+You can use, modify and share these resources under the licences below.
 
-## Credits and licensing
+**Please keep the scripts free.** Share the [official download](https://github.com/sixm-qbcore/sixm-qbcore) instead of selling copies. This is a request. The licences permit resale subject to their terms.
 
-See [source notices](resources/NOTICE.md) and [LGPL-3.0-or-later](resources/LICENSE). The [Staff panel](resources/leonidamp_staff/NOTICE.txt) and [core Staff bridge](resources/leonidamp_core/server/staff_panel.luau) use [AGPL-3.0-or-later](resources/leonidamp_staff/LICENSE.txt). Retain bundled asset licences and notices.
+<details>
+<summary>Licences and source notices</summary>
+
+- RP resources — [LGPL-3.0-or-later](resources/LICENSE) and [source notices](resources/NOTICE.md)
+- [Staff panel](resources/leonidamp_staff/NOTICE.txt) and [core Staff bridge](resources/leonidamp_core/server/staff_panel.luau) — [AGPL-3.0-or-later](resources/leonidamp_staff/LICENSE.txt)
+- Keep the bundled asset licences and notices with redistributed copies.
+
+</details>
