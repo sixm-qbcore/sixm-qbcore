@@ -1,0 +1,16 @@
+description = "LeonidaMP jobs: duty, police and ambulance work, dispatch"
+version = "1.0.0"
+dependencies = ["leonidamp_core", "leonidamp_lib", "leonidamp_bridge"]
+server_scripts = [
+    "leonidamp.luau",
+    "lm_compat.luau", "config.luau",
+    "common.luau",
+    "duty.luau",
+    "police.luau",
+    "armoury.luau",
+    "fleet.luau",
+    "medical.luau",
+    "seats.luau",
+    "dispatch.luau",
+]
+client_scripts = ["leonidamp.luau", "lm_compat.luau", "client.luau"]

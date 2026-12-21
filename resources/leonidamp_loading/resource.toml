@@ -1,0 +1,21 @@
+description = "LeonidaMP loading screen: a logo, or a clip and a song, while joining"
+version = "1.0.0"
+dependencies = ["leonidamp_core", "leonidamp_lib", "leonidamp_bridge"]
+client_scripts = ["lm_compat.luau", "config.luau", "client.luau"]
+ui_page = "ui/index.html"
+# Add your clip and song here too, as `video` and `music` in config.luau name them:
+# "media/clip.webm", "media/song.ogg". The whole list is sent to every player: 6 MiB at most,
+# a video or a song counting a third more than its file (README.md says how to make them fit).
+files = [
+    "ui/css/theme.css",
+    "ui/css/components.css",
+    "ui/css/motion.css",
+    "ui/js/motion.js",
+    "ui/fonts/barlow-OFL.txt",
+    "ui/fonts/barlow-latin-400-normal.woff2",
+    "ui/fonts/barlow-latin-600-normal.woff2",
+    "ui/fonts/barlow-condensed-OFL.txt",
+    "ui/fonts/barlow-condensed-latin-700-italic.woff2",
+    "ui/fonts/barlow-condensed-latin-800-italic.woff2",
+    "ui/index.html", "ui/loading.css", "ui/waves.js", "ui/loading.js", "ui/leonidamp.webp"
+]

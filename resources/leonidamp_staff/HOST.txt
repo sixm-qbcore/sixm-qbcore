@@ -1,0 +1,6 @@
+LeonidaMP Staff
+Open with Home, /staff or /ssm. Use /staffreport for the staff inbox. The existing /report, /admin and /noclip remain separate.
+Use the existing server admin list or existing character ranks. There is no claim command or automatic admin promotion.
+Adjust config.luau for the server name, slots and permissions. Back up the resource store before updates.
+The panel uses the core economy and the shared SDK. Its companion file is leonidamp_core/server/staff_panel.luau.
+Before opening to network users, provide a prominent, free source download for the modified AGPL software including the bridge, license and notices. Never publish server data or secrets.

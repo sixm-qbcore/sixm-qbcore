@@ -1,0 +1,7 @@
+description = "LeonidaMP template: copy this folder to start a script"
+version = "1.0.0"
+dependencies = ["leonidamp_core", "leonidamp_lib", "leonidamp_bridge"]
+server_scripts = ["leonidamp.luau", "lm_compat.luau", "config.luau", "server.luau"]
+client_scripts = ["leonidamp.luau", "lm_compat.luau", "client.luau"]
+# The example doesn't start with the server. Take this line out of your copy.
+autostart = false

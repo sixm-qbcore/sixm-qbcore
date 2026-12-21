@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Casino</title>
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="casino.css">
+<script src="common.js" defer></script>
+<script src="roulette.js" defer></script>
+<script src="blackjack.js" defer></script>
+<script src="slots.js" defer></script>
+<script src="wheel.js" defer></script>
+<script src="cage.js" defer></script>
+</head>
+<body>
+<!-- Filled in by common.js and the game's own file. Everything from a message goes in as text, never as markup.
+     No role="dialog" here: the platform turns the player's own menu keys off while one is shown. -->
+<main id="casino" hidden>
+  <header id="bar">
+    <h1 id="title"></h1><span id="limits"></span>
+    <button id="info" tabindex="-1"></button>
+    <div id="purse"></div>
+    <button id="leave" tabindex="-1"></button>
+  </header>
+  <section id="game"></section>
+  <p id="told" role="status" aria-live="polite"></p>
+  <aside id="odds" hidden></aside>
+  <footer id="hints"></footer>
+</main>
+</body>
+</html>

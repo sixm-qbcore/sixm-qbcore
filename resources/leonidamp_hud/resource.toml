@@ -1,0 +1,5 @@
+description = "SixM adaptive HUD and heading for LeonidaMP"
+version = "1.0.0"
+dependencies = ["leonidamp_core", "leonidamp_lib", "leonidamp_bridge"]
+autostart = true
+client_scripts = ["lm_compat.luau", "client.luau"]

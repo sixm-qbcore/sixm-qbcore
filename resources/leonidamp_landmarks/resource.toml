@@ -1,0 +1,4 @@
+description = "LeonidaMP landmarks: the game's shops and petrol stations on the map, without its missions and houses"
+version = "1.0.0"
+dependencies = ["leonidamp_core", "leonidamp_lib", "leonidamp_bridge"]
+client_scripts = ["leonidamp.luau", "lm_compat.luau", "config.luau", "client.luau"]

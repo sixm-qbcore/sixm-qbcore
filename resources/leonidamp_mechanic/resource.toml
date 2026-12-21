@@ -1,0 +1,19 @@
+description = "LeonidaMP mechanics: repair and customise the vehicle in the workshop, with a quote the client accepts"
+version = "1.0.0"
+dependencies = ["leonidamp_core", "leonidamp_lib", "leonidamp_bridge"]
+server_scripts = ["leonidamp.luau", "lm_compat.luau", "config.luau", "colours.luau", "measured.luau", "parts.luau", "lines.luau", "server.luau"]
+client_scripts = ["leonidamp.luau", "lm_compat.luau", "client.luau"]
+ui_page = "ui/index.html"
+files = [
+    "ui/index.html",
+    "ui/css/theme.css",
+    "ui/mechanic.css",
+    "ui/mechanic.js",
+    "ui/icons.js",
+    "ui/fonts/barlow-OFL.txt",
+    "ui/fonts/barlow-condensed-OFL.txt",
+    "ui/fonts/barlow-condensed-latin-700-italic.woff2",
+    "ui/fonts/barlow-condensed-latin-800-italic.woff2",
+    "ui/fonts/barlow-latin-400-normal.woff2",
+    "ui/fonts/barlow-latin-600-normal.woff2",
+]

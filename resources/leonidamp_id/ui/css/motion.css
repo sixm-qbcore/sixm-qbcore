@@ -1,0 +1,21 @@
+@keyframes dock { from { opacity:0; transform:translateX(calc(24px * var(--side))) } }
+@keyframes rise { from { opacity:0; transform:translateY(var(--rise)) } }
+@keyframes pop { from { opacity:0; transform:translateY(var(--rise)) scale(.98) } }
+@keyframes wipe { from { transform:scaleX(0) } }
+@keyframes fade { from { opacity:0 } }
+@keyframes bump { 40% { transform:scale(1.08) } }
+@keyframes nudge { 25% { transform:translateX(-5px) } 50% { transform:translateX(4px) } 75% { transform:translateX(-2px) } }
+.plate { transform-origin:left; animation:wipe var(--dur-3) var(--ease-out) var(--delay) backwards }
+.plate:dir(rtl) { transform-origin:right }
+.m-item { animation:rise var(--dur-2) var(--ease-out) calc(var(--delay) + min(var(--i,0),9) * var(--stagger) * .8) backwards }
+.m-error { animation:nudge var(--dur-2) var(--ease-out) }
+.m-bump { animation:bump var(--dur-2) var(--ease-out) }
+
+:root[data-motion=reduced] *, :root[data-motion=reduced] *::before, :root[data-motion=reduced] *::after {
+  animation:none!important; transition:none!important
+}
+@media (prefers-reduced-motion:reduce) {
+  *, *::before, *::after { animation:none!important; transition:none!important }
+}
+
+:root[data-paused] *, :root[data-paused] *::after { animation-play-state:paused!important }

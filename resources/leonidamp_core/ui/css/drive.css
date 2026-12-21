@@ -1,0 +1,89 @@
+/* Both layouts use the HUD's safe area and its existing map/right anchors. */
+#drive[data-style=dial][data-open] {
+  --diameter: clamp(154px, 19vh, 294px);
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  gap: .5rem;
+}
+#drive[data-style=dial][data-side=right] { flex-direction: row-reverse }
+#drive[data-style=dial][data-side=map] { inset-inline-start: max(22vw, 33vh) }
+#drive .instrument {
+  position: relative;
+  width: var(--diameter);
+  height: var(--diameter);
+  border-radius: 50%;
+  background: var(--overlay);
+  direction: ltr;
+}
+#drive .dial { width: 100%; height: 100%; fill: none; stroke-width: 11 }
+#drive .rail { stroke: var(--line-strong) }
+#drive .red { stroke: var(--accent); opacity: .65 }
+#drive:not([data-revs]) :is(.red, .revs),
+#drive:not([data-fuel]) :is(.arc-fuel, .tank) { display: none }
+#drive .fill {
+  stroke: var(--fg);
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: calc(1 - var(--part));
+  transition: stroke-dashoffset var(--dur-1) linear;
+}
+#drive .ticks { stroke: var(--muted); stroke-width: 1.5 }
+#drive .needle {
+  transform-origin: 50% 50%;
+  transform: rotate(calc(-135deg + 270deg * var(--part)));
+  transition: transform var(--dur-1) linear;
+  fill: var(--accent);
+  stroke: var(--bg);
+  stroke-width: 1.5;
+}
+#drive .arc-fuel { stroke-width: 7 }
+#drive .arc-fuel .fill { stroke-dashoffset: calc(1 - var(--fuel)); transition-duration: var(--dur-3) }
+#drive[data-low] .arc-fuel .fill, #drive[data-red] .arc-speed .fill { stroke: var(--accent) }
+#drive[data-red] .needle { fill: var(--fg) }
+
+#drive .instrument :is(.face, .tank, .lamps) {
+  position: absolute;
+  translate: -50% -50%;
+  left: 50%;
+  line-height: 1;
+}
+#drive .instrument .face { top: 51%; flex-direction: column; gap: 0 }
+#drive .instrument .speed { font-size: calc(var(--diameter) * .29); font-weight: 800; letter-spacing: 0 }
+#drive .instrument .unit { font-size: calc(var(--diameter) * .09) }
+#drive .instrument .lamps { top: 26%; gap: calc(var(--diameter) * .016) }
+#drive .revs { font-size: calc(var(--diameter) * .078) }
+#drive .instrument .lamp { width: calc(var(--diameter) * .10); height: calc(var(--diameter) * .10) }
+#drive .instrument .glyph { display: block; width: 100%; height: 100% }
+#drive .instrument .under .lamp { display: block; color: var(--ok) }
+#drive .instrument .under .lamp:not([data-on]) { visibility: hidden }
+#drive .instrument :is([data-lamp=engine], [data-lamp=lock], [data-lamp=belt]) { color: var(--accent) }
+#drive .tank { top: 79%; display: flex; gap: .25rem; align-items: center; font-size: calc(var(--diameter) * .085) }
+#drive .tank [data-lamp=pump] { display: block }
+#drive[data-low] .tank [data-lamp=pump] {
+  color: var(--accent);
+  animation: warning var(--warning) ease-in-out infinite alternate;
+}
+
+#drive[data-style=dial] .beside { flex-direction: column; align-items: flex-start; gap: 2px }
+#drive[data-style=dial][data-side=right] .beside { align-items: flex-end }
+#drive[data-style=dial] .beside .caps:empty { display: none }
+#drive[data-style=dial] .beside :is(.caps, .body) {
+  padding: .25rem .5rem;
+  background: var(--overlay);
+  font-size: max(14px, 1rem);
+  white-space: nowrap;
+}
+#drive[data-style=dial] .body { width: max(84px, 6rem) }
+#drive .beside .gear[data-on] {
+  font-size: max(18px, 1.25rem);
+  padding: 0 .5rem;
+  min-width: 1.5em;
+  text-align: center;
+}
+@media (max-width: 600px), (max-aspect-ratio: 4/5) {
+  #drive[data-style=dial][data-open] { flex-direction: column-reverse }
+  #drive[data-style=dial][data-side=map] { inset-inline-start: 2vw; bottom: 22vh }
+  #drive[data-style=dial] .beside { align-items: center }
+}

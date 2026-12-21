@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en" data-theme="auto" data-motion="full">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LeonidaMP | Loading</title>
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/motion.css">
+<link rel="stylesheet" href="loading.css">
+</head>
+<body>
+<main id="screen" hidden>
+  <video id="clip" muted playsinline loop preload="auto"></video>
+  <div class="shade"></div>
+  <div id="cover" hidden>
+    <canvas id="waves" aria-hidden="true" hidden></canvas>
+    <strong id="wordmark" class="plate" hidden>LeonidaMP</strong>
+    <img id="logo" alt="">
+  </div>
+  <button id="hint" class="hint" type="button" hidden></button>
+  <div id="corner" class="status" aria-live="polite" hidden>
+    <i class="dot" aria-hidden="true"></i>
+    <span id="status"></span>
+    <span id="count"></span>
+    <button id="enter" class="enter" type="button" hidden></button>
+  </div>
+  <div class="controls">
+    <button id="play" class="icon" type="button"></button>
+    <button id="mute" class="icon" type="button"></button>
+    <input id="volume" type="range" min="0" max="100" step="1">
+    <button id="keep" class="icon" type="button" aria-pressed="false"></button>
+  </div>
+</main>
+<script defer src="js/motion.js"></script>
+<script defer src="waves.js"></script>
+<script defer src="loading.js"></script>
+</body>
+</html>

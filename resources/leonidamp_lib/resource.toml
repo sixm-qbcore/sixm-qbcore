@@ -1,0 +1,6 @@
+description = "LeonidaMP shared utilities"
+version = "1.0.0"
+dependencies = ["leonidamp_core"]
+autostart = true
+server_scripts = ["shared.luau"]
+client_scripts = ["shared.luau"]

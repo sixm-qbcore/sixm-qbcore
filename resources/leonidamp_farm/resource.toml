@@ -1,0 +1,5 @@
+description = "LeonidaMP farm: jobs that staff make in the game, step by step"
+version = "1.0.0"
+dependencies = ["leonidamp_core", "leonidamp_lib", "leonidamp_bridge"]
+server_scripts = ["leonidamp.luau", "lm_compat.luau", "config.luau", "words.luau", "gestures.luau", "templates.luau", "jobs.luau", "steps.luau", "rounds.luau", "desk.luau", "editor.luau"]
+client_scripts = ["leonidamp.luau", "lm_compat.luau", "client.luau"]

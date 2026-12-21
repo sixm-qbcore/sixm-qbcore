@@ -1,0 +1,28 @@
+@font-face{font-family:Display;src:url(fonts/barlow-condensed-latin-800-italic.woff2);font-weight:800;font-style:italic}
+@font-face{font-family:Body;src:url(fonts/barlow-latin-400-normal.woff2)}
+body[class],body #panel[class]{
+ --bg:#0b0b0c;--rail:#101012;--surface:#141416;--surface2:#1c1c1f;--hover:#ffffff0e;
+ --ink:#f2f2f2;--ink2:#ddd;--muted:#aaa;--dim:#aaa;--mute:#999;--line:#ffffff18;--line2:#ffffff32;
+ --ac:#e3173e;--ac-soft:#e3173e20;--ac-line:#e3173e99;--ac-text:#ff6984;--ac-ink:white;
+ --bad:#ff6984;--ok:#3ddc97;--info:var(--ink);--info-soft:var(--surface2);--r:0px;--r-sm:0px;
+ font-family:Body,sans-serif;font-variant-numeric:tabular-nums
+}
+body.t-command,body #panel.t-command{
+ --bg:#eeeef0;--rail:white;--surface:white;--surface2:#f6f6f7;--hover:#0000000c;
+ --ink:#101012;--ink2:#262629;--dim:#505055;--mute:#626268;--line:#0000001c;--line2:#00000035;
+ --ac-text:#b41030;--bad:#b41030;--ok:#07704d
+}
+body :is(#panel,.modal,.pm,.toast,.alert),body :is(#panel,.modal,.pm,.toast,.alert) *:not(.dot,.avatar,.ring,.ring *){border-radius:0!important;box-shadow:none!important}
+body :is(h1,h2,h3,h4,.wm,.btn,.tab,.pill,.num,.stat .v,.kpi b,.nav button){
+ font:italic 800 16px/1.15 Display,sans-serif!important;letter-spacing:.02em;text-transform:uppercase
+}
+body #panel h1,body .modal h2{display:inline-block;background:var(--ink);color:var(--bg);padding:4px 12px;font-size:27px!important;border-right:4px solid #e3173e}
+body #panel .btn.primary,body .modal .btn.primary{background:var(--ink);color:var(--bg);border:0;border-right:4px solid #e3173e}
+body .btn:active{transform:translateY(1px)}
+body #panel:not(.hidden){animation:staff-in 180ms ease-out}
+@keyframes staff-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+body #panel .title>b{display:inline-block;width:fit-content;background:var(--ink);color:var(--bg);padding:2px 11px;border-right:4px solid #e3173e;font:italic 800 21px/1.12 Display,sans-serif;text-transform:uppercase;letter-spacing:.02em}
+body #panel .kpi b{font-size:26px!important}
+body #panel .tn.on,body #panel [data-nav].on{color:var(--ac-text);border-bottom:2px solid var(--ac)}
+body #panel .card h3{letter-spacing:.02em}

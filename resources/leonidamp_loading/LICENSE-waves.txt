@@ -1,0 +1,9 @@
+LeonidaMP loading screen, circular spectrum
+
+ui/waves.js adapts the circular spectrum and bass response from the XEL
+framework contributors, distributed under LGPL-3.0-or-later.
+https://github.com/xel-framework/xel/blob/50ebe713f80334a4385612ca56fb92a9945e2ee8/resources/xel_loading/ui/waves.js
+
+Modified for LeonidaMP on 2026-12-20. Changes include shared audio routing,
+precomputed geometry, a frame limit and playback lifecycle handling.
+See licenses/rp/LICENSE and licenses/rp/LICENSE.GPL in the distribution.

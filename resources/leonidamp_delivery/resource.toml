@@ -1,0 +1,5 @@
+description = "LeonidaMP delivery: parcels to carry, for anyone"
+version = "1.0.0"
+dependencies = ["leonidamp_core", "leonidamp_lib", "leonidamp_bridge"]
+server_scripts = ["leonidamp.luau", "lm_compat.luau", "config.luau", "server.luau"]
+client_scripts = ["leonidamp.luau", "lm_compat.luau", "client.luau"]

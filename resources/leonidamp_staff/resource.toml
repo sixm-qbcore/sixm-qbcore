@@ -1,0 +1,18 @@
+description = "LeonidaMP Staff | Home, /staff or /ssm"
+dependencies = ["leonidamp_core", "leonidamp_lib", "leonidamp_bridge"]
+autostart = true
+version = "1.4.0"
+server_scripts = ["leonidamp.luau", "lm_compat.luau", "config.luau", "server.luau"]
+client_scripts = ["lm_compat.luau", "client.luau"]
+ui_page = "html/index.html"
+files = [
+    "html/index.html",
+    "html/style.css",
+    "html/icons.js",
+    "html/brand.js",
+    "html/app.js",
+    "html/fonts/Inter.woff2",
+    "html/fonts/SpaceGrotesk.woff2",
+    "html/fonts/RobotoMono.woff2",
+    "html/logo.png", "html/staff.css", "html/fonts/barlow-condensed-latin-800-italic.woff2", "html/fonts/barlow-latin-400-normal.woff2",
+]

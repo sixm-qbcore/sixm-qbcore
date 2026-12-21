@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto" data-motion="full">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Keeps the chat loaded: the platform unloads idle pages after a minute. -->
+<meta name="sixm-nui-persistent" content="true">
+<title>LeonidaMP | Chat</title>
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/motion.css">
+<link rel="stylesheet" href="chat.css">
+<script defer src="js/motion.js"></script>
+<script src="chat.js" defer></script>
+</head>
+<body>
+<!-- Only shows what the Luau side sends: it reads the keyboard itself, so the page takes the focus only to paste.
+     Everything from a message goes in as text, never as markup. -->
+<main id="chat">
+  <div id="log" role="log" aria-live="polite"></div>
+  <div id="entry" hidden><div id="typed"><span></span><i id="caret"></i><span></span></div><span id="placeholder"></span></div>
+  <div id="suggest" hidden></div>
+  <textarea id="paste" tabindex="-1" aria-hidden="true" spellcheck="false" hidden></textarea>
+</main>
+</body>
+</html>

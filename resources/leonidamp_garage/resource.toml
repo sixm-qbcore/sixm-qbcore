@@ -1,0 +1,4 @@
+description = "LeonidaMP garages: store vehicles, take them out, pay the impound"
+version = "1.0.0"
+dependencies = ["leonidamp_core", "leonidamp_lib", "leonidamp_bridge"]
+server_scripts = ["leonidamp.luau", "lm_compat.luau", "config.luau", "server.luau"]

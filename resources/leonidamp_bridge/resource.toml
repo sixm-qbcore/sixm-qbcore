@@ -1,0 +1,6 @@
+description = "LeonidaMP compatibility bridge"
+version = "1.0.0"
+dependencies = ["leonidamp_core", "leonidamp_lib"]
+autostart = true
+server_scripts = ["server.luau"]
+client_scripts = ["client.luau"]

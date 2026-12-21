@@ -1,0 +1,89 @@
+/* A temporary balance keeps its icon and row dimensions while the arc drains.
+   Reduced motion leaves a still ring until the same HUD deadline. */
+#lines .disc:has(> .money-ring) { overflow: visible }
+#lines .money-ring {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.8;
+  stroke-dasharray: 100 100;
+  animation-name: money-countdown;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+@keyframes money-countdown { to { stroke-dashoffset: 100 } }
+
+#task:not([hidden]) {
+  display: grid;
+  gap: 2px;
+  justify-items: end;
+  max-width: min(36vw, 30rem);
+  margin-top: .5rem;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+#task .line { max-width: 100%; white-space: normal; flex-wrap: wrap; justify-content: end }
+#task .line:first-child { border-inline-end: 3px solid var(--accent) }
+#task progress { width: 6rem; height: .7rem; accent-color: var(--accent) }
+#task time { font-variant-numeric: tabular-nums }
+#task [data-late] { color: var(--accent) }
+#labels { position: fixed; inset: 0; overflow: hidden; pointer-events: none }
+#labels .caps { text-shadow: 0 1px 2px var(--bg), 0 0 3px var(--bg); position: absolute; left: 0; top: 0; opacity: 0; padding: .2rem; white-space: nowrap }
+body:has(.screen:not([hidden])) :is(#task, #labels) { visibility: hidden }
+
+/* leonidamp_hud: the core hosts the instrument cluster and the editor still owns its placement. */
+#roadCompass:not([hidden]) {
+  position: absolute; top: var(--road-edge); left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: .6rem; background: var(--overlay);
+  padding: .32rem .6rem; color: var(--fg);
+  font: italic 700 1rem/1 var(--font-display); font-variant-numeric: tabular-nums;
+}
+#roadCompass span { min-width: 2rem; text-align: center; color: var(--muted); font-size: .86rem }
+#roadCompass strong { min-width: 2rem; text-align: center; border-block-end: 3px solid var(--accent); font-size: 1.25rem }
+#roadCompass b { min-width: 2.8rem; padding: .25rem; text-align: center }
+#hud[data-road] #status[data-look=bars] .need[data-on] {
+  width: clamp(40px, 2.8rem, 62px); height: clamp(44px, 3rem, 68px);
+  grid-template-rows: 1fr auto; padding: .2rem .28rem .2rem 0;
+}
+#hud[data-road] #status[data-look=bars] .need::after {
+  content: attr(aria-valuenow); font: italic 700 max(13px, .94rem)/1 var(--font-display);
+  font-variant-numeric: tabular-nums; color: var(--fg);
+}
+#hud[data-road] #status .is-low .gauge-bar i { background: var(--accent) }
+#hud[data-road] #drive[data-style=bars] { border-inline-start: 3px solid var(--accent) }
+#hud[data-road] #drive .speed { font: italic 800 max(42px, 3.5rem)/.95 var(--font-display); font-variant-numeric: tabular-nums }
+
+#phoneCall:not([hidden]) {
+  position:absolute; inset-block-start:calc(var(--road-edge) + 3.9rem); left:50%; transform:translateX(-50%);
+  display:flex; gap:.75rem; align-items:center; padding:.35rem .8rem;
+  background:var(--overlay); color:var(--fg); border-inline-start:4px solid var(--accent);
+  font:600 1rem/1.3 var(--font-sans); font-variant-numeric:tabular-nums;
+}
+#phoneCall b { padding:.2rem .35rem; font:italic 700 1.15rem/1 var(--font-display); text-transform:uppercase }
+
+/* Personal accounts share the same placement and scale as the existing job widget. */
+.account-label { display: none }
+#hud[data-road] #lines > .line:is([data-line=cash],[data-line=bank],[data-line=job]):not(.diff) {
+  min-width: max(184px, 12.5rem); justify-content: flex-end; gap: .65rem;
+  border-inline-end: 3px solid var(--account, var(--accent));
+}
+#hud[data-road] [data-line=cash] { --account: var(--ok) }
+#hud[data-road] [data-line=bank] { --account: #499cfa }
+#hud[data-road] .account-label {
+  display: block; margin-inline-end: auto; color: var(--muted);
+  font: 700 max(12px, .8rem)/1 var(--font-sans); letter-spacing: .08em; text-transform: uppercase;
+}
+#hud[data-road] .line .money { font-variant-numeric: tabular-nums }
+#hud[data-road] .line[data-line=job] .caps { max-width: 24vw; overflow-wrap: anywhere; text-align: end }
+
+#hud { --road-edge:clamp(8px,1vh,16px) }
+#hud[data-road] #lines { inset-inline-end:var(--road-edge); top:calc(var(--road-edge) + var(--shift)) }
+#hud[data-road] #status { inset-inline-start:var(--road-edge); bottom:var(--road-edge) }
+
+#status [data-need=stamina]{--tone:#6ddfcd}
+#status .need[data-need=vision]{--tone:#b89cff;background:var(--bg)}
+#hud[data-road] #status .need[data-need=vision]::after{content:attr(data-state);font:700 10px/1 var(--font-sans);text-transform:uppercase}
+#status .need[data-need=vision][data-state=active]{--tone:white;background:#6945a3}
+#hud[data-road] #status:has([data-need=vision][data-on]):has([data-need=stamina][data-on]){top:var(--road-edge);bottom:auto;flex-direction:row}
+body:has(#hud[data-road]:not([hidden])) #notes{top:calc(var(--safe) + 32vh + var(--shift));inset-inline-end:calc(var(--safe) + clamp(8px,1vh,16px))}
+
+#hud[data-road] #status .need[data-need=vision][data-state=active]::after{color:#fff}

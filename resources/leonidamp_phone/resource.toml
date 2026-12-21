@@ -1,0 +1,4 @@
+description = "LeonidaMP phone: messages, contacts, location sharing and wallet"
+version = "1.0.0"
+dependencies = ["leonidamp_core", "leonidamp_lib", "leonidamp_bridge"]
+server_scripts = ["leonidamp.luau", "lm_compat.luau", "server.luau"]

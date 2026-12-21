@@ -1,0 +1,450 @@
+-- Settings of leonidamp_casino. `restart leonidamp_casino` after a change: bets on the tables are given back.
+-- Game money only. Nothing here may ever be tied to real money.
+
+Config = {
+	locale = nil, -- nil: the language of leonidamp_core. Or a table of Config.text below: "en", "fr"
+	reach = 4, -- metres from a table, beyond the place's own radius, before someone has left it
+	chip = "casinochip", -- the item. One is worth one dollar
+	dailyLoss = 10000, -- chips a character may lose in a day, winnings taken off. 0: no limit
+	hours = nil, -- when one can play, by the clock of the game: { from = 18, to = 6 }. nil: always. The cage never closes
+	bigWin = 5000, -- a win of this much is a line in the server's console. 0: none
+
+	cage = {
+		buyWith = { "cash", "bank" }, -- with "dirty" here the casino launders money: your choice
+		cashInto = { "cash", "bank" },
+		most = 100000, -- chips bought or cashed in at once
+	},
+
+	roulette = {
+		min = 5, -- the smallest bet on a spot
+		max = 1000, -- the most one player may have on the table
+		chips = { 5, 25, 100, 500, 1000 },
+		seconds = 25, -- to bet, from the first bet on
+		spin = 9, -- seconds the wheel turns
+		pause = 5, -- seconds to look at the result
+	},
+
+	blackjack = {
+		min = 10,
+		max = 500, -- before a double or a split
+		chips = { 5, 25, 100, 500 },
+		seats = 5, -- 1 to 5
+		seconds = 15, -- to bet, from the first bet on
+		turn = 20, -- seconds to choose, then they stand
+		pause = 5,
+		decks = 6,
+		reshuffle = 0.25, -- when less than this part of the cards is left
+		pays = { 3, 2 }, -- for a blackjack
+		hitSoft17 = false, -- whether the dealer takes a card on 17 with an ace that counts for 11
+		doubleAfterSplit = true,
+		hands = 4, -- at most, after splits
+	},
+
+	slots = {
+		bets = { 5, 10, 25, 50, 100 },
+		spin = 3.2, -- seconds
+		-- What is on each reel, in turn: every stop is as likely as another.
+		reels = {
+			{ "shell", "palm", "cherry", "drink", "shell", "flamingo", "palm", "shell", "cherry", "drink", "palm", "sun", "shell", "cherry", "palm", "shell", "drink", "flamingo", "cherry", "shell" },
+			{ "palm", "shell", "drink", "cherry", "shell", "palm", "flamingo", "shell", "cherry", "palm", "drink", "shell", "sun", "cherry", "shell", "palm", "drink", "shell", "flamingo", "cherry" },
+			{ "cherry", "shell", "palm", "drink", "shell", "cherry", "flamingo", "palm", "shell", "drink", "cherry", "shell", "palm", "sun", "shell", "drink", "cherry", "palm", "flamingo", "shell" },
+		},
+		-- Three symbols and how many times the bet they pay: the first line that fits. "any": whatever comes.
+		pays = {
+			{ "sun", "sun", "sun", 500 },
+			{ "flamingo", "flamingo", "flamingo", 100 },
+			{ "drink", "drink", "drink", 40 },
+			{ "palm", "palm", "palm", 15 },
+			{ "cherry", "cherry", "cherry", 10 },
+			{ "shell", "shell", "shell", 7 },
+			{ "cherry", "cherry", "any", 3 },
+			{ "cherry", "any", "any", 1 },
+		},
+	},
+
+	wheel = {
+		spin = 7, -- seconds
+		-- give: "chips" or "money" with an amount, "item" with a name and an amount, or "nothing".
+		-- share: how wide the part is, so how likely. 1 without it.
+		parts = {
+			{ give = "chips", amount = 50 },
+			{ give = "money", amount = 100 },
+			{ give = "nothing" },
+			{ give = "chips", amount = 100 },
+			{ give = "item", name = "burger", amount = 1 },
+			{ give = "chips", amount = 25 },
+			{ give = "money", amount = 5000, share = 0.2 },
+			{ give = "chips", amount = 50 },
+			{ give = "nothing" },
+			{ give = "money", amount = 250 },
+			{ give = "chips", amount = 25 },
+			{ give = "item", name = "coffee", amount = 2 },
+			{ give = "chips", amount = 500, share = 0.5 },
+			{ give = "nothing" },
+			{ give = "money", amount = 100 },
+			{ give = "chips", amount = 25 },
+			{ give = "item", name = "goldwatch", amount = 1, share = 0.3 },
+			{ give = "chips", amount = 100 },
+		},
+	},
+
+	-- The company the tables belong to, once it has an owner. Until then the server is the bank.
+	-- One place can belong to another company: /place set <number> company <job>, or none.
+	company = {
+		job = "events", -- nil: never a company
+		price = 500000, -- what it costs at the cage while nobody owns it, from the bank account. nil: staff only (/setjob)
+		credit = 50000, -- how far the server covers wins when the company's account is empty; its next gains pay
+		-- that back first. 0: no covering, the tables then refuse bets the account couldn't pay
+		croupiers = { "croupier", "manager", "owner" }, -- the grades, by name, that may run a table
+		croupierShare = 25, -- percent of what the house can expect from the bets at a croupier's table, win or lose
+		patience = 60, -- seconds a croupier may keep people who have bet waiting; then the table goes on by itself
+	},
+	-- The job itself. nil if another resource or config/jobs.luau makes it. It is meant for bars and
+	-- nightclubs too: add grades at the end, because people keep the number of theirs.
+	companyJob = {
+		label = { en = "Events company", fr = "Société d'événementiel" },
+		type = "events",
+		society = true,
+		grades = {
+			{ name = "doorman", label = { en = "Doorman", fr = "Videur" }, salary = 250 },
+			{ name = "barman", label = { en = "Bartender", fr = "Barman" }, salary = 250 },
+			{ name = "dj", label = { en = "DJ", fr = "DJ" }, salary = 250 },
+			{ name = "croupier", label = { en = "Croupier", fr = "Croupier" }, salary = 300 },
+			{ name = "manager", label = { en = "Manager", fr = "Responsable" }, salary = 450 },
+			{ name = "owner", label = { en = "Owner", fr = "Propriétaire" }, salary = 600, isBoss = true },
+		},
+	},
+}
+
+-- What players read. {words in braces} are filled in: keep them as they are.
+Config.text = {
+	en = {
+		chip = "Casino chip",
+		chipHelp = "Worth a dollar at the cage.",
+		casino_cage = "Casino: the cage",
+		casino_roulette = "Roulette",
+		casino_blackjack = "Blackjack",
+		casino_slots = "Slot machine",
+		casino_wheel = "Wheel of fortune",
+		cagePrompt = "Chips",
+		roulettePrompt = "Play roulette",
+		blackjackPrompt = "Play blackjack",
+		slotsPrompt = "Play",
+		wheelPrompt = "Spin the wheel",
+		minField = "the smallest bet at this table",
+		maxField = "the largest bet at this table",
+		companyField = "whose table it is: a job, or none for the server",
+
+		unable = "You can't do that in your state.",
+		noPage = "Your game can't show this screen.",
+		walkedAway = "You left the table.",
+		taken = "Someone is playing here.",
+		closed = "The casino is closed. It opens at {from}:00.",
+		notReady = "One moment: the casino is opening.",
+		badBet = "That bet isn't possible here.",
+		overMax = "{max} at most here.",
+		underMin = "{min} at least here.",
+		noChips = "You don't have enough chips.",
+		dailyLoss = "Enough for today: you have reached the limit of what one can lose in a day.",
+		houseShort = "The house can't cover that bet at the moment.",
+		betsClosed = "No more bets.",
+		croupierNoBet = "You are running this table.",
+		seatTaken = "That seat is taken.",
+		noRoom = "Your pockets are full: the cage keeps {what} for you.",
+		givenBack = "Your bets from before are back in your pockets: {count} chips.",
+		youWon = "You won {count} chips.",
+		failed = "That didn't work. Nothing was taken.",
+		unsure = "No answer yet. Your chips are safe: look again in a minute.",
+		tooMuch = "{max} chips at most at once.",
+		noMoney = "You can't pay for that.",
+		bought = "{count} chips.",
+		cashed = "{amount} for your chips.",
+		reasonBuy = "Casino chips",
+		reasonCash = "Casino chips cashed in",
+		reasonPrize = "Wheel of fortune",
+		reasonHouse = "Casino: {game}",
+		reasonShare = "Croupier's part",
+		reasonCompany = "Bought: {company}",
+		reasonRefund = "Not bought: {company}",
+		spunToday = "You have had your turn today. Come back tomorrow.",
+		ownerNow = "{company} is yours. The company menu has its account and its staff.",
+		notForSale = "It isn't for sale any more.",
+
+		games = {
+			casino_cage = {
+				title = "The cage",
+				info = { "One chip is worth one dollar, here and nowhere else. Chips are things: they can be given, lost and stolen." },
+			},
+			casino_roulette = {
+				title = "Roulette",
+				info = {
+					"37 numbers, one zero. The server draws the number once the bets are closed, each as likely as another.",
+					"Leave before the bets close and yours come back. Leave later and what you win finds you.",
+				},
+				rows = { one = "A number", two = "Two numbers", three = "Three numbers", four = "Four numbers", six = "Six numbers", dozen = "A dozen, a column", even = "Red, black, even, odd, half" },
+			},
+			casino_blackjack = {
+				title = "Blackjack",
+				info = {
+					"Closer to 21 than the dealer without going over. Faces count 10, an ace 1 or 11.",
+					"The dealer looks for a blackjack before you play. One card on each ace you split.",
+					"No answer in time, or gone from the table: you stand.",
+				},
+				rows = { decks = "Decks", dealer = "The dealer stands on", soft17 = "17, hits a soft one", all17 = "Every 17", blackjack = "Blackjack pays", split = "Hands after splits", double = "Double after a split", yes = "Yes", no = "No" },
+			},
+			casino_slots = {
+				title = "Slot machine",
+				info = { "The server draws where the three reels stop, each stop as likely as another. The machine has no memory: what came before changes nothing." },
+				rows = { hits = "A turn that pays something" },
+			},
+			casino_wheel = {
+				title = "Wheel of fortune",
+				info = { "One turn a day for each character, for free. A part is as likely as it is wide." },
+			},
+		},
+		-- The words of the page.
+		page = {
+			chips = "Your chips",
+			lost = "Lost today",
+			won = "Won today",
+			limit = "Limit",
+			edge = "The house keeps",
+			edgeBest = "The house keeps, if you play well",
+			back = "Comes back to players",
+			chance = "Chance",
+			min = "Min",
+			max = "Max",
+			info = "Odds",
+			leave = "Leave",
+			close = "Close",
+			undo = "Undo",
+			clear = "Clear",
+			rebet = "Repeat",
+			double = "Double",
+			ready = "Ready",
+			waiting = "Waiting",
+			placeBets = "Place your bets",
+			noMore = "No more bets",
+			spinning = "The ball is rolling",
+			turning = "The reels turn",
+			result = "Result",
+			yourBets = "Your bets",
+			youWin = "You win",
+			returned = "Back to you",
+			nothing = "Nothing this time",
+			last = "Last numbers",
+			players = "At the table",
+			nobody = "Nobody yet",
+			red = "Red", black = "Black", even = "Even", odd = "Odd", low = "1 to 18", high = "19 to 36",
+			d1 = "1st 12", d2 = "2nd 12", d3 = "3rd 12",
+			column = "2 to 1",
+			chipSize = "Chip",
+			select = "Choose",
+			move = "Move",
+			sit = "Sit",
+			standUp = "Stand up",
+			hit = "Hit", stand = "Stand", split = "Split",
+			deal = "Deal",
+			spin = "Spin",
+			next = "Next card",
+			run = "Run the table",
+			handBack = "Hand it back",
+			croupier = "Croupier",
+			dealer = "Dealer",
+			rule17 = "Dealer stands on 17",
+			rule17h = "Dealer hits soft 17",
+			pays = "Blackjack pays",
+			turn = "Your turn",
+			turnOf = "{name} is playing",
+			takeSeat = "Take a seat to play",
+			betFirst = "Choose a chip to bet",
+			dealing = "The cards are coming",
+			dealerPlays = "The dealer plays",
+			blackjack = "Blackjack", win = "Win", push = "Even", lose = "Lost", bust = "Over",
+			bet = "Bet",
+			lastWin = "Win",
+			free = "Your free turn of the day",
+			tomorrow = "Come back tomorrow",
+			prize = "Yours",
+			noPrize = "Nothing",
+			buy = "Buy",
+			cashIn = "Cash in",
+			amount = "Amount",
+			all = "All",
+			cash = "Cash", bank = "Bank", dirty = "Dirty money",
+			payWith = "Pay with",
+			payInto = "Pay into",
+			kept = "Kept for you",
+			take = "Take it",
+			sale = "This casino has no owner",
+			saleHelp = "Its gains go to your company, its losses too.",
+			sure = "Sure?",
+			any = "Any",
+			line = "The line in the middle pays",
+		},
+	},
+	fr = {
+		chip = "Jeton de casino",
+		chipHelp = "Vaut un dollar à la caisse.",
+		casino_cage = "Casino : la caisse",
+		casino_roulette = "Roulette",
+		casino_blackjack = "Blackjack",
+		casino_slots = "Machine à sous",
+		casino_wheel = "Roue de la fortune",
+		cagePrompt = "Jetons",
+		roulettePrompt = "Jouer à la roulette",
+		blackjackPrompt = "Jouer au blackjack",
+		slotsPrompt = "Jouer",
+		wheelPrompt = "Tourner la roue",
+		minField = "la plus petite mise à cette table",
+		maxField = "la plus grosse mise à cette table",
+		companyField = "à qui est la table : un métier, ou none pour le serveur",
+
+		unable = "Vous ne pouvez pas faire ça dans votre état.",
+		noPage = "Votre jeu ne peut pas afficher cet écran.",
+		walkedAway = "Vous avez quitté la table.",
+		taken = "Quelqu'un joue déjà ici.",
+		closed = "Le casino est fermé. Il ouvre à {from} h.",
+		notReady = "Un instant : le casino ouvre.",
+		badBet = "Cette mise n'est pas possible ici.",
+		overMax = "{max} au plus ici.",
+		underMin = "{min} au moins ici.",
+		noChips = "Vous n'avez pas assez de jetons.",
+		dailyLoss = "Assez pour aujourd'hui : vous avez atteint la limite de pertes du jour.",
+		houseShort = "La maison ne peut pas couvrir cette mise pour le moment.",
+		betsClosed = "Rien ne va plus.",
+		croupierNoBet = "Vous tenez cette table.",
+		seatTaken = "Cette place est prise.",
+		noRoom = "Vos poches sont pleines : la caisse vous garde {what}.",
+		givenBack = "Vos mises d'avant sont de retour dans vos poches : {count} jetons.",
+		youWon = "Vous avez gagné {count} jetons.",
+		failed = "Ça n'a pas marché. Rien n'a été pris.",
+		unsure = "Pas encore de réponse. Vos jetons sont en sécurité : regardez dans une minute.",
+		tooMuch = "{max} jetons au plus à la fois.",
+		noMoney = "Vous n'avez pas de quoi payer.",
+		bought = "{count} jetons.",
+		cashed = "{amount} pour vos jetons.",
+		reasonBuy = "Jetons de casino",
+		reasonCash = "Jetons de casino rendus",
+		reasonPrize = "Roue de la fortune",
+		reasonHouse = "Casino : {game}",
+		reasonShare = "Part du croupier",
+		reasonCompany = "Achat : {company}",
+		reasonRefund = "Achat annulé : {company}",
+		spunToday = "Vous avez eu votre tour aujourd'hui. Revenez demain.",
+		ownerNow = "{company} est à vous. Son compte et son personnel sont dans le menu de l'entreprise.",
+		notForSale = "Ce n'est plus à vendre.",
+
+		games = {
+			casino_cage = {
+				title = "La caisse",
+				info = { "Un jeton vaut un dollar, ici et nulle part ailleurs. Les jetons sont des objets : ils se donnent, se perdent et se volent." },
+			},
+			casino_roulette = {
+				title = "Roulette",
+				info = {
+					"37 numéros, un seul zéro. Le serveur tire le numéro une fois les mises fermées, tous aussi probables.",
+					"Partez avant la fermeture et vos mises reviennent. Partez après et vos gains vous suivent.",
+				},
+				rows = { one = "Un numéro", two = "Deux numéros", three = "Trois numéros", four = "Quatre numéros", six = "Six numéros", dozen = "Une douzaine, une colonne", even = "Rouge, noir, pair, impair, moitié" },
+			},
+			casino_blackjack = {
+				title = "Blackjack",
+				info = {
+					"Plus près de 21 que le croupier sans dépasser. Les figures valent 10, un as 1 ou 11.",
+					"Le croupier vérifie s'il a un blackjack avant que vous jouiez. Une seule carte sur chaque as séparé.",
+					"Pas de réponse à temps, ou parti de la table : vous restez.",
+				},
+				rows = { decks = "Jeux de cartes", dealer = "Le croupier reste à", soft17 = "17, tire avec un as à 11", all17 = "Tous les 17", blackjack = "Le blackjack paie", split = "Mains après séparation", double = "Doubler après séparation", yes = "Oui", no = "Non" },
+			},
+			casino_slots = {
+				title = "Machine à sous",
+				info = { "Le serveur tire l'arrêt des trois rouleaux, tous aussi probables. La machine n'a pas de mémoire : ce qui est sorti avant ne change rien." },
+				rows = { hits = "Un tour qui paie quelque chose" },
+			},
+			casino_wheel = {
+				title = "Roue de la fortune",
+				info = { "Un tour gratuit par jour et par personnage. Une part est aussi probable qu'elle est large." },
+			},
+		},
+		page = {
+			chips = "Vos jetons",
+			lost = "Perdu aujourd'hui",
+			won = "Gagné aujourd'hui",
+			limit = "Limite",
+			edge = "La maison garde",
+			edgeBest = "La maison garde, si vous jouez bien",
+			back = "Revient aux joueurs",
+			chance = "Chance",
+			min = "Min",
+			max = "Max",
+			info = "Cotes",
+			leave = "Partir",
+			close = "Fermer",
+			undo = "Annuler",
+			clear = "Effacer",
+			rebet = "Rejouer",
+			double = "Doubler",
+			ready = "Prêt",
+			waiting = "En attente",
+			placeBets = "Faites vos jeux",
+			noMore = "Rien ne va plus",
+			spinning = "La bille roule",
+			turning = "Les rouleaux tournent",
+			result = "Résultat",
+			yourBets = "Vos mises",
+			youWin = "Vous gagnez",
+			returned = "Vous reprenez",
+			nothing = "Rien cette fois",
+			last = "Derniers numéros",
+			players = "À la table",
+			nobody = "Personne encore",
+			red = "Rouge", black = "Noir", even = "Pair", odd = "Impair", low = "1 à 18", high = "19 à 36",
+			d1 = "1re 12", d2 = "2e 12", d3 = "3e 12",
+			column = "2 pour 1",
+			chipSize = "Jeton",
+			select = "Choisir",
+			move = "Bouger",
+			sit = "S'asseoir",
+			standUp = "Se lever",
+			hit = "Tirer", stand = "Rester", split = "Séparer",
+			deal = "Distribuer",
+			spin = "Lancer",
+			next = "Carte suivante",
+			run = "Tenir la table",
+			handBack = "Rendre la table",
+			croupier = "Croupier",
+			dealer = "Croupier",
+			rule17 = "Le croupier reste à 17",
+			rule17h = "Le croupier tire à 17 avec un as",
+			pays = "Le blackjack paie",
+			turn = "À vous",
+			turnOf = "Au tour de {name}",
+			takeSeat = "Prenez une place pour jouer",
+			betFirst = "Choisissez un jeton pour miser",
+			dealing = "Les cartes arrivent",
+			dealerPlays = "Le croupier joue",
+			blackjack = "Blackjack", win = "Gagné", push = "Égalité", lose = "Perdu", bust = "Dépassé",
+			bet = "Mise",
+			lastWin = "Gain",
+			free = "Votre tour gratuit du jour",
+			tomorrow = "Revenez demain",
+			prize = "Pour vous",
+			noPrize = "Rien",
+			buy = "Acheter",
+			cashIn = "Rendre",
+			amount = "Nombre",
+			all = "Tout",
+			cash = "Espèces", bank = "Banque", dirty = "Argent sale",
+			payWith = "Payer avec",
+			payInto = "Verser sur",
+			kept = "Gardé pour vous",
+			take = "Récupérer",
+			sale = "Ce casino n'a pas de propriétaire",
+			saleHelp = "Ses gains vont à votre société, ses pertes aussi.",
+			sure = "Sûr ?",
+			any = "Peu importe",
+			line = "La ligne du milieu paie",
+		},
+	},
+}
