@@ -15,6 +15,6 @@ and retries outstanding winnings when the character loads. A full inventory keep
 Preserve this resource's store alongside character data when moving a company-owned casino.
 
 Adapted from [XEL 1.0.0](https://github.com/xel-framework/xel/tree/717583a/resources/xel_casino)
-under [LGPL-3.0-or-later](../../../third_party/rp/LICENSE) with the [GPL terms](../../../third_party/rp/LICENSE.GPL).
+under [LGPL-3.0-or-later](../LICENSE) with the [GPL terms](../LICENSE).
 The LeonidaMP edition uses its own SDK, event names, atomic exchanges, focus handling and UI theme.
 The bundled Barlow and Barlow Condensed fonts include their SIL Open Font License files under `ui/fonts`.

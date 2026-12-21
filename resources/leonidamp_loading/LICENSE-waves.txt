@@ -6,4 +6,4 @@ https://github.com/xel-framework/xel/blob/50ebe713f80334a4385612ca56fb92a9945e2e
 
 Modified for LeonidaMP on 2026-12-20. Changes include shared audio routing,
 precomputed geometry, a frame limit and playback lifecycle handling.
-See licenses/rp/LICENSE and licenses/rp/LICENSE.GPL in the distribution.
+See ../LICENSE for both licence texts in this repository.
