@@ -15,14 +15,74 @@ LeonidaMP is an independent GTA VI multiplayer platform. Join a roleplay city, h
 
 ## Inside a city
 
-| [Player HUD](https://sixm.run/en/scripts) | [In-game phone](https://sixm.run/en/scripts) |
-| --- | --- |
-| ![HUD preview](https://sixm.run/media/scripts/rp-hud-640.webp) | ![Phone preview](https://sixm.run/media/scripts/rp-phone-640.webp) |
-
 - **City life** · Create a character, find jobs on the map, manage inventory, shop and bank.
 - **Vehicles** · Store cars in garages, manage keys, refuel and repair vehicles.
 - **Communication** · Use proximity voice, local chat, emotes, phone calls, private messages, group chats, camera and gallery.
 - **Controls** · Check vitals and balances on the HUD, open the radial menu for quick actions and find players in the roster. Features vary by server.
+
+## Watch LeonidaMP
+
+[![Watch the LeonidaMP walkthrough](https://sixm.run/tutorials/cover.jpg)](https://sixm.run/en/tutorials)
+
+**[▶ English walkthrough](https://sixm.run/tutorials/leonidamp-guide.mp4)　 /　 [♫ Music only](https://sixm.run/tutorials/leonidamp-music.mp4)**
+
+## Screenshot gallery
+
+Select any image to open the original. [Explore the scripts](https://sixm.run/en/scripts).
+
+### Character & style
+
+| [![Character select](https://sixm.run/media/scripts/character-select-640.webp)](https://sixm.run/media/scripts/character-select.jpg)<br>**Character select** | [![New character](https://sixm.run/media/scripts/new-character-640.webp)](https://sixm.run/media/scripts/new-character.jpg)<br>**New character** |
+|:---:|:---:|
+| [![ID card](https://sixm.run/media/scripts/id-card-640.webp)](https://sixm.run/media/scripts/id-card.jpg)<br>**ID card** | [![Outfit](https://sixm.run/media/scripts/outfit-640.webp)](https://sixm.run/media/scripts/outfit.jpg)<br>**Outfit** |
+| [![Hats](https://sixm.run/media/scripts/hats-640.webp)](https://sixm.run/media/scripts/hats.jpg)<br>**Hats** | [![Emotes](https://sixm.run/media/scripts/emotes-640.webp)](https://sixm.run/media/scripts/emotes.jpg)<br>**Emotes** |
+
+### Interface & communication
+
+| [![Player HUD](https://sixm.run/media/scripts/rp-hud-640.webp)](https://sixm.run/media/scripts/rp-hud.jpg)<br>**Player HUD** | [![Phone](https://sixm.run/media/scripts/rp-phone-640.webp)](https://sixm.run/media/scripts/rp-phone.jpg)<br>**Phone** |
+|:---:|:---:|
+| [![Radial menu](https://sixm.run/media/scripts/rp-radial-640.webp)](https://sixm.run/media/scripts/rp-radial.jpg)<br>**Radial menu** | [![Chat](https://sixm.run/media/scripts/chat-640.webp)](https://sixm.run/media/scripts/chat.jpg)<br>**Chat** |
+| [![Ads](https://sixm.run/media/scripts/ads-640.webp)](https://sixm.run/media/scripts/ads.jpg)<br>**Ads** | [![Phone item](https://sixm.run/media/scripts/phone-item-640.webp)](https://sixm.run/media/scripts/phone-item.jpg)<br>**Phone item** |
+
+### Work & economy
+
+| [![Job center](https://sixm.run/media/scripts/job-center-640.webp)](https://sixm.run/media/scripts/job-center.jpg)<br>**Job center** | [![Taxi dispatch](https://sixm.run/media/scripts/taxi-dispatch-640.webp)](https://sixm.run/media/scripts/taxi-dispatch.jpg)<br>**Taxi dispatch** |
+|:---:|:---:|
+| [![Bank](https://sixm.run/media/scripts/bank-640.webp)](https://sixm.run/media/scripts/bank.jpg)<br>**Bank** | [![General store](https://sixm.run/media/scripts/general-store-640.webp)](https://sixm.run/media/scripts/general-store.jpg)<br>**General store** |
+| [![Driving school](https://sixm.run/media/scripts/driving-school-640.webp)](https://sixm.run/media/scripts/driving-school.jpg)<br>**Driving school** | [![Parcels traffic](https://sixm.run/media/scripts/parcels-traffic-640.webp)](https://sixm.run/media/scripts/parcels-traffic.jpg)<br>**Parcels traffic** |
+
+### Vehicles & ownership
+
+| [![Dealership](https://sixm.run/media/scripts/dealership-640.webp)](https://sixm.run/media/scripts/dealership.jpg)<br>**Dealership** | [![Sedans](https://sixm.run/media/scripts/sedans-640.webp)](https://sixm.run/media/scripts/sedans.jpg)<br>**Sedans** |
+|:---:|:---:|
+| [![Garage](https://sixm.run/media/scripts/garage-640.webp)](https://sixm.run/media/scripts/garage.jpg)<br>**Garage** | [![Keys](https://sixm.run/media/scripts/keys-640.webp)](https://sixm.run/media/scripts/keys.jpg)<br>**Keys** |
+| [![Workshop](https://sixm.run/media/scripts/workshop-640.webp)](https://sixm.run/media/scripts/workshop.jpg)<br>**Workshop** |  |
+
+### Casino
+
+| [![Casino blackjack](https://sixm.run/media/scripts/casino-blackjack-640.webp)](https://sixm.run/media/scripts/casino-blackjack.jpg)<br>**Casino blackjack** | [![Casino roulette](https://sixm.run/media/scripts/casino-roulette-640.webp)](https://sixm.run/media/scripts/casino-roulette.jpg)<br>**Casino roulette** |
+|:---:|:---:|
+| [![Casino wheel](https://sixm.run/media/scripts/casino-wheel-640.webp)](https://sixm.run/media/scripts/casino-wheel.jpg)<br>**Casino wheel** |  |
+
+### Maps & tools
+
+| [![Map](https://sixm.run/media/scripts/map-640.webp)](https://sixm.run/media/scripts/map.jpg)<br>**Map** | [![Map editor](https://sixm.run/media/scripts/map-editor-640.webp)](https://sixm.run/media/scripts/map-editor.jpg)<br>**Map editor** |
+|:---:|:---:|
+| [![Farm editor](https://sixm.run/media/scripts/farm-editor-640.webp)](https://sixm.run/media/scripts/farm-editor.jpg)<br>**Farm editor** | [![Inventory editor](https://sixm.run/media/scripts/inventory-editor-640.webp)](https://sixm.run/media/scripts/inventory-editor.jpg)<br>**Inventory editor** |
+| [![Report bug](https://sixm.run/media/scripts/report-bug-640.webp)](https://sixm.run/media/scripts/report-bug.jpg)<br>**Report bug** |  |
+
+### Client previews
+
+| [![Vitals](https://sixm.run/media/scripts/meters-196.png)](https://sixm.run/media/scripts/meters-196.png)<br>**Vitals** | [![Mobile UI](https://sixm.run/media/scripts/mobile-196.png)](https://sixm.run/media/scripts/mobile-196.png)<br>**Mobile UI** |
+|:---:|:---:|
+
+### Around Leonida
+
+| [![Hero 1](https://sixm.run/media/hero-1.webp)](https://sixm.run/media/hero-1.webp)<br>**Hero 1** | [![Hero 2](https://sixm.run/media/hero-2.webp)](https://sixm.run/media/hero-2.webp)<br>**Hero 2** |
+|:---:|:---:|
+| [![Hero 3](https://sixm.run/media/hero-3.webp)](https://sixm.run/media/hero-3.webp)<br>**Hero 3** | [![Feature 1](https://sixm.run/media/feature-1.webp)](https://sixm.run/media/feature-1.webp)<br>**Feature 1** |
+| [![Feature 2](https://sixm.run/media/feature-2.webp)](https://sixm.run/media/feature-2.webp)<br>**Feature 2** | [![Feature 3](https://sixm.run/media/feature-3.webp)](https://sixm.run/media/feature-3.webp)<br>**Feature 3** |
+| [![Feature 4](https://sixm.run/media/feature-4.webp)](https://sixm.run/media/feature-4.webp)<br>**Feature 4** |  |
 
 ## Running a community
 
