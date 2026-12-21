@@ -76,14 +76,6 @@ Select any image to open the original. [Explore the scripts](https://sixm.run/en
 | [![Vitals](https://sixm.run/media/scripts/meters-196.png)](https://sixm.run/media/scripts/meters-196.png)<br>**Vitals** | [![Mobile UI](https://sixm.run/media/scripts/mobile-196.png)](https://sixm.run/media/scripts/mobile-196.png)<br>**Mobile UI** |
 |:---:|:---:|
 
-### Around Leonida
-
-| [![Hero 1](https://sixm.run/media/hero-1.webp)](https://sixm.run/media/hero-1.webp)<br>**Hero 1** | [![Hero 2](https://sixm.run/media/hero-2.webp)](https://sixm.run/media/hero-2.webp)<br>**Hero 2** |
-|:---:|:---:|
-| [![Hero 3](https://sixm.run/media/hero-3.webp)](https://sixm.run/media/hero-3.webp)<br>**Hero 3** | [![Feature 1](https://sixm.run/media/feature-1.webp)](https://sixm.run/media/feature-1.webp)<br>**Feature 1** |
-| [![Feature 2](https://sixm.run/media/feature-2.webp)](https://sixm.run/media/feature-2.webp)<br>**Feature 2** | [![Feature 3](https://sixm.run/media/feature-3.webp)](https://sixm.run/media/feature-3.webp)<br>**Feature 3** |
-| [![Feature 4](https://sixm.run/media/feature-4.webp)](https://sixm.run/media/feature-4.webp)<br>**Feature 4** |  |
-
 ## Running a community
 
 Manage resources, read console output and moderate players from the admin panel. For private sessions, share the connection details and public fingerprint with invited players. Keep your licence key and setup PIN private.
