@@ -16,15 +16,25 @@ local function decline(actor,err)
     if not reason then print("refused: "..key) end
     ui.notify(actor,reason or dict.other or fallback.other,"error")
 end
+local function seated(source)
+    local entity=source and player(source)
+    return entity~=nil and type(entity.car)=="table"
+end
 local function atDesk(actor,desk,explain)
     local radius=math.max(Config.reach,3+(tonumber(desk.data.radius) or 0))
-    if LM.character.isNear(actor,desk,radius) then return true end
+    if LM.character.isNear(actor,desk,radius) and not (desk.onFoot and seated(actor.source)) then return true end
     if explain then ui.notify(actor,caption("walkedAway"),"warning") end
     return false
 end
 
+-- leonidamp_phone knows every phone there is. Without it, the plain one counts.
+local function holdsPhone(actor)
+    if actor:hasItem("phone") then return true end
+    local ok,any=pcall(call,"leonidamp_phone","hasPhone",actor.source)
+    return ok and any==true
+end
 local function mobile(actor)
-    return actor and actor.source and LM.player(actor.source)==actor and actor:hasItem("phone")
+    return actor and actor.source and LM.player(actor.source)==actor and holdsPhone(actor)
         and not actor:getMeta("isDead") and not actor:getMeta("cuffed")
 end
 local function valid(actor,desk)
@@ -126,6 +136,48 @@ for _,kind in {"bank","atm"} do
         need=if atm then nil else true,icon=if atm then "blip_ambient_atm" else "blip_location_bank",
         label=function() return caption(id) end,prompt=function() return caption(id.."Prompt") end,
     },function(actor,desk) session(actor,desk,atm) end)
+end
+
+-- The game's own cash machines (Config.gameAtms). A player's game says where the machine is, and nothing here can
+-- prove that one stands there. So: only near that point, only their own money, up to atmLimit.
+-- The game's own cash machine hands out the game's own money, which is no money here: it goes off first. Both calls
+-- end with this resource. The first also reaches players' games of build 196, but only in an empty world.
+local function shut()
+    for _,try in {
+        function() return world.set_part("block_atms",true) end,
+        function() return world_system.set("ATMs",false) end,
+    } do
+        local called,done=pcall(try) -- a server without them raises
+        if called and done==true then return true end
+    end
+    return false
+end
+local off=(Config.gameAtms==true or Config.gameAtms=="auto") and shut()
+if off or Config.gameAtms==true then
+    if not off then print("the game's own cash machines can't be switched off from here: set block_atms = true in server.toml") end
+    LM.network.limit("leonidamp_banking:machines",3,5000)
+    LM.network.listen("leonidamp_banking:machines",function(source) LM.network.send(source,"leonidamp_banking:machines",true) end)
+    local busy={}
+    LM.network.limit("leonidamp_banking:machine",4,5000)
+    LM.network.listen("leonidamp_banking:machine",function(source,x,y,z)
+        if busy[source] then return end
+        for _,n in {x or false,y or false,z or false} do
+            if type(n)~="number" or n~=n or math.abs(n)>1e5 then return end
+        end
+        if not (x and y and z) then return end
+        local actor=LM.player(source)
+        local entity=player(source)
+        if not actor or not entity or entity.zone~=0 or actor:getMeta("isDead") or actor:getMeta("cuffed") or seated(source) then return end
+        local desk={x=x,y=y,z=z,label=caption("atm"),data={},onFoot=true}
+        if not LM.character.isNear(actor,desk,math.clamp(tonumber(Config.gameAtmReach) or 2.5,0,10)) then return end
+        busy[source]=true
+        LM.events.thread(function()
+            local ok,err=pcall(session,actor,desk,true)
+            busy[source]=nil
+            if not ok then print("error: "..tostring(err)) end
+        end)
+    end)
+    LM.lifecycle.listen("player_left",function(p) busy[p.id]=nil end)
 end
 
 LM.lifecycle.listen("leonidamp:phone:bank", function(source, citizen, action)

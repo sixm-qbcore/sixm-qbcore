@@ -188,10 +188,16 @@ LM.events.registerCommand(if Config.legacyAnnounce then "announce" else "company
 },advertise)
 LM.events.registerCommand("ads",{playersOnly=true,help=function()return word("helpAds")end},browse)
 if type(provide)=="function" then provide("phonePrice",function() return Config.price end) end
+-- leonidamp_phone knows every phone there is. Without it, the plain one counts.
+local function holdsPhone(p)
+    if LM.inventory.hasItem(p,"phone") then return true end
+    local ok,any=pcall(call,"leonidamp_phone","hasPhone",p.source)
+    return ok and any==true
+end
 LM.lifecycle.listen("leonidamp:phone:post",function(id,citizen)
     local p=LM.player(id)
     local function valid()
-        return p and p.citizenid==citizen and LM.player(id)==p and LM.inventory.hasItem(p,"phone") and canWrite(p)
+        return p and p.citizenid==citizen and LM.player(id)==p and holdsPhone(p) and canWrite(p)
     end
     if not valid() then return end
     LM.events.thread(function()

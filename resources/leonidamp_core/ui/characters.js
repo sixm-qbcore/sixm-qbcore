@@ -93,6 +93,15 @@
 		return h('div', { class: 'brand' }, image, name ? h('span', {}, name) : null);
 	}
 
+	const initials = (name) => { const words = name.trim().split(/\s+/); return [words[0], ...words.slice(1).slice(-1)].map((word) => [...word][0] ?? '').join(''); };
+	// One mark slides to the chosen row.
+	function markRow() {
+		const row = view !== 'create' && layer.open && panel.querySelector(`[data-index="${current}"]`);
+		if (row) Motion.select(panel.querySelector('.rows'), row);
+	}
+	document.fonts.addEventListener('loadingdone', markRow);
+	window.addEventListener('resize', markRow);
+
 	function drawPick() {
 		// Focus goes anywhere; pressing a row chooses it, and only once the game can put
 		// another look on. Until then the row in focus shows a spinner by its name.
@@ -107,7 +116,8 @@
 			onfocus: () => point(index),
 			onmouseenter: () => point(index),
 			ondblclick: () => { if (index === current && person()) confirmPick(); },
-		}, h('span', { class: 'name' }, name, h('span', { class: 'spinner row-wait', 'aria-hidden': 'true' })), content);
+		}, h('span', { class: 'name' }, name, h('span', { class: 'spinner row-wait', 'aria-hidden': 'true' })), content,
+			h('span', { class: 'mark', 'aria-hidden': 'true' }, index < data.list.length ? initials(name) : icon('plus')));
 
 		panel.replaceChildren(...[
 			brand(),
@@ -120,10 +130,12 @@
 				const keys = document.documentElement.dataset.input !== 'mouse';
 				point(keys && el?.closest?.('#characters .row') ? Number(el.dataset.index) : current);
 			} },
+				h('i', { class: 'm-select', 'aria-hidden': 'true' }),
 				data.list.map((p, i) => row(i, text(p.fullname), h('span', { class: 'aside' }, text(p.job)))),
-				room() ? row(data.list.length, t('characters_new'), icon('plus')) : null),
+				room() ? row(data.list.length, t('characters_new')) : null),
 			h('div', { class: 'below' })].filter(Boolean));
 		drawBelow();
+		markRow();
 	}
 
 	const secondsLeft = () => Math.max(0, Math.ceil((playAt - Date.now()) / 1000));
@@ -189,7 +201,7 @@
 				['characters_last_played', q.lastPlayed ? UI.date(q.lastPlayed) : t('characters_never_played')],
 				['character_id', text(q.citizenid)],
 			];
-			parts.push(h('dl', {}, facts.map(([key, value]) => h('div', {}, h('dt', {}, t(key)), h('dd', {}, value)))));
+			parts.push(h('dl', {}, facts.map(([key, value]) => h('div', { 'data-fact': key.startsWith('hud_') ? 'money' : null }, h('dt', {}, t(key)), h('dd', {}, value)))));
 		}
 		if (view === 'delete' && p) {
 			parts.push(h('div', { class: 'ask' }, h('h2', {}, t('characters_delete_title', { name: text(p.fullname) })),
@@ -200,7 +212,7 @@
 			for (const line of waits()) parts.push(h('p', { class: 'wait', role: 'status' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), line));
 		}
 		if (error) parts.push(h('p', { class: 'error', role: 'alert' }, error));
-		if (busy) parts.push(h('p', { class: 'busy' }, busy));
+		if (busy) parts.push(h('p', { class: 'busy wait' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), busy));
 		below.hidden = parts.length === 0;
 		below.replaceChildren(...parts);
 		const buttons = [];
@@ -235,9 +247,11 @@
 		error = '';
 		for (const row of panel.querySelectorAll('.row')) row.setAttribute('aria-pressed', String(Number(row.dataset.index) === current));
 		drawBelow();
+		markRow();
 	}
 
 	function land() {
+		markRow();
 		if (view === 'pick') UI.focus(panel.querySelector(`[data-index="${current}"]`));
 		else if (view === 'delete') UI.focus(acts.querySelector('[data-land]'));
 		else UI.focus(draft?.inputs.firstname);
@@ -422,7 +436,7 @@
 	function drawFoot() {
 		const below = panel.querySelector('.below');
 		below.replaceChildren(...[
-			error ? h('p', { class: 'error', role: 'alert' }, error) : null, busy ? h('p', { class: 'busy' }, busy) : null].filter(Boolean));
+			error ? h('p', { class: 'error', role: 'alert' }, error) : null, busy ? h('p', { class: 'busy wait' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), busy) : null].filter(Boolean));
 		below.hidden = !error && !busy;
 		showActs(busy ? [] : [
 			h('button', { class: 'button primary', onclick: create }, UI.cap('accept'), t('create_submit')),
@@ -434,7 +448,7 @@
 		const { inputs, values } = draft;
 		const value = (name) => inputs[name].value.trim().replace(/\s+/g, ' ');
 		const bad = (key, ...fields) => {
-			for (const f of fields) f.setAttribute('aria-invalid', 'true');
+			for (const f of fields) { f.setAttribute('aria-invalid', 'true'); Motion.flash(f, 'm-error'); }
 			error = t(`create_need_${key}`);
 			drawFoot();
 			UI.focus(fields.find((f) => !f.value) ?? fields[0]);
@@ -529,7 +543,7 @@
 	UI.handlers.loading = (message) => {
 		clearTimeout(loadingTimer);
 		if (message.on) {
-			if (!message.clear) loading.replaceChildren(h('div', {}, brand(), h('p', {}, t('world_loading'))));
+			if (!message.clear) loading.replaceChildren(h('div', {}, brand(), h('span', { class: 'spinner', 'aria-hidden': 'true' }), h('p', {}, t('world_loading'))));
 			else loading.replaceChildren();
 			loading.hidden = false;
 			loading.classList.remove('going');

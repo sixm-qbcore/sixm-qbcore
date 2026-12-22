@@ -90,10 +90,11 @@ provide("shop",function(id,prices)
 end)
 local function restore(p)
  local id,sex=p.source,body(p.sex)
- if not id or clients[id]==nil or not matches(sex,p.model)then return end
- local saved=p:getMeta("look")
- if saved then notify(id,"wear",sex,Pieces.checked(sex,saved,cfg.drop))
- elseif cfg.onCreate then
+ if not id or clients[id]==nil then return end
+ local ours,saved=matches(sex,p.model),p:getMeta("look")
+ if saved then
+  if ours then notify(id,"wear",sex,Pieces.checked(sex,saved,cfg.drop))end
+ elseif cfg.everyone==true or ours and cfg.onCreate then
   local ok,reason=editor(p,true)
   if not ok and reason=="old" then p:notify(tr("old"),"warning")end
  end

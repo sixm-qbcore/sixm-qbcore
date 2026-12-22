@@ -156,15 +156,8 @@ LeonidaMP.registerCommand("logout", { help = "Back to your characters", playersO
 		return
 	end
 	local function why_not(): string?
-		local p = player(source)
-		if me.metadata.isDead then
-			return L("error.is_down")
-		elseif p and type(p.car) == "table" then
-			return L("error.not_in_car")
-		elseif Core.sessionsApi.fightLeft(s) > 0 then
-			return L("logout.fight", { seconds = Core.sessionsApi.fightLeft(s) })
-		end
-		return nil
+		local reason, seconds = Core.sessionsApi.leaveReason(source)
+		return if reason == "ok" then nil else L(reason, { seconds = seconds })
 	end
 	local no = why_not()
 	if no then

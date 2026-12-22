@@ -8,6 +8,13 @@ Config = {
 	history = 20, -- movements shown
 	dateFormat = "%d/%m %H:%M", -- "%m/%d %I:%M %p" for month first, 12 hours
 	pause = 1, -- seconds between two operations of the same player
+	-- The cash machines of the game's own world open the cash machine menu too. Needs a player's game that can say where
+	-- they are (`atm.near`, not in build 196). "auto": only on a server that can switch the game's own cash machine off
+	-- from here, so there is one bank and not two; elsewhere nothing changes. true: also on a server that can't, then set
+	-- block_atms = true in server.toml. false: never, and the game's own are left as they are. The server only checks
+	-- that the player stands near the point their game names.
+	gameAtms = "auto",
+	gameAtmReach = 2.5, -- metres between the player and that point
 }
 
 -- What players read. {words in braces} are filled in: keep them as they are.

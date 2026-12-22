@@ -1,21 +1,61 @@
-@keyframes dock { from { opacity:0; transform:translateX(calc(24px * var(--side))) } }
-@keyframes rise { from { opacity:0; transform:translateY(var(--rise)) } }
-@keyframes pop { from { opacity:0; transform:translateY(var(--rise)) scale(.98) } }
-@keyframes wipe { from { transform:scaleX(0) } }
-@keyframes fade { from { opacity:0 } }
-@keyframes bump { 40% { transform:scale(1.08) } }
-@keyframes nudge { 25% { transform:translateX(-5px) } 50% { transform:translateX(4px) } 75% { transform:translateX(-2px) } }
-.plate { transform-origin:left; animation:wipe var(--dur-3) var(--ease-out) var(--delay) backwards }
-.plate:dir(rtl) { transform-origin:right }
-.m-item { animation:rise var(--dur-2) var(--ease-out) calc(var(--delay) + min(var(--i,0),9) * var(--stagger) * .8) backwards }
-.m-error { animation:nudge var(--dur-2) var(--ease-out) }
-.m-bump { animation:bump var(--dur-2) var(--ease-out) }
+/* Root open/close. The root is display:none when closed; JS toggles .is-open / .is-closing. */
+.ui-root { display: none; }
+.ui-root.is-open, .ui-root.is-closing { display: block; }
+.ui-root.is-open .panel  { animation: m-panel-in var(--dur-3) var(--ease-out) both; }
+.ui-root.is-closing .panel { animation: m-panel-out var(--dur-exit) var(--ease-in) both; }
+@keyframes m-panel-in  { from { opacity: 0; transform: translateX(calc(var(--side, 1) * 24px)); } }
+@keyframes m-panel-out { to   { opacity: 0; transform: translateX(calc(var(--side, 1) * 16px)); } }
+/* --side: 1 for right-docked panels, -1 for left-docked; centered dialogs use .m-pop instead. */
+.ui-root.is-open .m-pop { animation: m-pop-in var(--dur-3) var(--ease-out) both; }
+@keyframes m-pop-in { from { opacity: 0; transform: translateY(var(--rise)) scale(.98); } }
 
-:root[data-motion=reduced] *, :root[data-motion=reduced] *::before, :root[data-motion=reduced] *::after {
-  animation:none!important; transition:none!important
-}
-@media (prefers-reduced-motion:reduce) {
-  *, *::before, *::after { animation:none!important; transition:none!important }
-}
+/* Plate title: block wipes in, then text rises */
+.ui-root.is-open .plate { animation: m-plate var(--dur-3) var(--ease-out) 60ms both; transform-origin: left; }
+@keyframes m-plate { from { transform: scaleX(0); } }
+.ui-root.is-open .plate > span { display: inline-block; animation: m-rise var(--dur-2) var(--ease-out) 180ms both; }
 
-:root[data-paused] *, :root[data-paused] *::after { animation-play-state:paused!important }
+/* Staggered items */
+.ui-root.is-open .m-item { animation: m-rise var(--dur-2) var(--ease-out) both; animation-delay: calc(120ms + min(var(--i, 0), 10) * var(--stagger)); }
+@keyframes m-rise { from { opacity: 0; transform: translateY(var(--rise)); } }
+
+/* Selection indicator: ONE element that slides between rows (no per-row animation) */
+.m-select { position: absolute; inset-inline: 0; top: 0; height: var(--row-h, 48px); pointer-events: none;
+  border-inline-start: 3px solid var(--accent); background: var(--raised);
+  transform: translateY(var(--sel-y, 0)); transition: transform var(--dur-2) var(--ease-snap); }
+
+/* Hover lift for cards and slots */
+.m-lift { transition: transform var(--dur-1) var(--ease-out); }
+.m-lift:hover { transform: translateY(-2px); }
+
+/* Value pulse when a number changes (money, ammo, stats) */
+.m-bump { animation: m-bump var(--dur-2) var(--ease-out); }
+@keyframes m-bump { 40% { transform: scale(1.12); color: var(--accent); } }
+
+/* Error nudge: the only allowed shake, once */
+.m-error { animation: m-nudge 260ms var(--ease-out); }
+@keyframes m-nudge { 25% { transform: translateX(-5px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-2px); } }
+
+/* Notify stack */
+.toast { animation: m-toast-in var(--dur-2) var(--ease-out) both; }
+.toast.is-leaving { animation: m-toast-out var(--dur-exit) var(--ease-in) both; }
+@keyframes m-toast-in  { from { opacity: 0; transform: translateX(24px); } }
+@keyframes m-toast-out { to   { opacity: 0; transform: translateX(16px) scale(.98); } }
+.toast .ttl { transform-origin: left; animation: m-ttl linear both; animation-duration: var(--ttl, 4000ms); }
+@keyframes m-ttl { to { transform: scaleX(0); } }
+.toast:hover .ttl { animation-play-state: paused; }
+
+/* Tab content swap */
+.m-swap { animation: m-swap var(--dur-2) var(--ease-out) both; }
+@keyframes m-swap { from { opacity: 0; transform: translateX(calc(var(--dir, 1) * 12px)); } }
+
+.is-animating { will-change: transform, opacity; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+  .ui-root.is-open .panel, .ui-root.is-open .m-pop { animation: m-fade 120ms linear both !important; }
+}
+[data-motion="reduced"] *, [data-motion="reduced"] *::before, [data-motion="reduced"] *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+@keyframes m-fade { from { opacity: 0; } }
+
+/* Hidden page: every loop rests. */
+:root[data-paused] *, :root[data-paused] *::before, :root[data-paused] *::after { animation-play-state: paused !important; }

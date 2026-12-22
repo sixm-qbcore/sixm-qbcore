@@ -3,7 +3,7 @@
 --
 --     local p = call("leonidamp_core", "getPlayer", source)   -- in a FiveM resource: exports.leonidamp_core:getPlayer(source)
 --
--- They read, but for holdLooks, vehicleHud and gesture. What changes something can wait for the database, and such a
+-- They read, but for holdLooks, vehicleHud, gesture and stowWeapon. What changes something can wait for the database, and such a
 -- call can't wait: that is the SDK's work. The tables are copies.
 
 if type(provide) ~= "function" then
@@ -24,6 +24,13 @@ end)
 
 provide("getPlayer", function(source)
 	return mirror(Core.sessions[source])
+end)
+
+-- call("leonidamp_core", "getLeaveReason", source) returns a snapshot.
+-- Only "ok" allows departure. A missing character returns "inactive_character".
+provide("getLeaveReason", function(source)
+	local reason, seconds = Core.sessionsApi.leaveReason(source)
+	return { reason = reason, seconds = seconds }
 end)
 
 provide("getPlayerByCitizenId", function(citizenid)
@@ -84,6 +91,11 @@ provide("vehicleModels", function()
 		end
 	end
 	return models
+end)
+
+-- For leonidamp_arsenal: a weapon of their own pockets into the game's weapon wheel. See Weapons.stow.
+provide("stowWeapon", function(source, weapon)
+	return Core.ready == true and Core.weapons.stow(source, weapon)
 end)
 
 provide("gesture", function(source, kind)

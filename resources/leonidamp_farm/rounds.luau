@@ -48,6 +48,22 @@ function R.able(p,drive)
     if not session or session.zone~=0 or (not drive and type(session.car)=="table") then return false end
     return LM.players.getPlayer(p.source)==p and not p.metadata.cuffed and not p.metadata.isDead
 end
+function R.inCar(p)
+    local who=p.source and player(p.source)
+    return who~=nil and type(who.car)=="table"
+end
+-- Why they can't work at a point of this step the way they are now, or nil. A step says how: on foot, in a vehicle, both.
+function R.unfit(p,s)
+    if not R.able(p,true) then return "unable" end
+    local by,seated=s.by or "foot",R.inCar(p)
+    if by=="foot" and seated then return "getOut" end
+    if by=="vehicle" and not seated then return "getIn" end
+    return nil
+end
+-- Someone in a vehicle can't stand as close as someone on foot.
+function R.reach(p,s)
+    return Config.reach+(if (s.by or "foot")~="foot" and R.inCar(p) then 2 else 0)
+end
 function R.allowed(p,j) return j.job=="" or p.job.onDuty==true and p:hasJob(j.job,j.grade) end
 function R.carNear(r,m)
     local pos=m.player:position()
@@ -89,6 +105,7 @@ local function view(r)
     local def=s and Kinds[s.kind]
     if not def then return false end
     local ui={title=j.label,text=StepName(s),spots={},mark=Jobs.markOf(j,s),car=r.object,
+        carReach=if not def.auto and s.by~="foot" then Config.reach+2 else nil,
         prompt=not def.auto and PromptOf(s) or nil,reach=def.auto and s.radius or Config.reach}
     if r.test then ui.title..=" ("..Say("test")..")" end
     if r.object then ui.carLabel=j.carLabel~="" and j.carLabel or Say("car") end
@@ -105,7 +122,7 @@ local function view(r)
         if remaining(r,s,i)==0 then r.empty+=1 continue end
         local v=r.spots[i]
         local row={v[1],v[2],v[3],v.label or false}
-        if v.marked or Jobs.atStart(j,v) then row[5]=false end
+        if v.marked or Jobs.marked(j,v) then row[5]=false end
         table.insert(ui.spots,row)
     end
     return ui
@@ -142,6 +159,7 @@ local function finish(r,reason,args,style,lost)
         end
         if not r.test then endMember(r,m,lost) end
     end)
+    if not r.started then Desk.renew(r.job.id) end -- nobody can join it any more
     local vehicle=r.object
     if vehicle then
         retired[vehicle]=true
@@ -163,6 +181,7 @@ function R.leave(p,why)
     if index then table.remove(r.order,index) end
     if p.source then send(p,"state",false) p:notify(Say(why or "youLeft",args)) end
     broadcast(r,"leftCrew",{name=p.fullname},"warning")
+    if not r.started then Desk.crewChanged(r) end
     show(r)
 end
 function R.changed(id)
@@ -258,7 +277,7 @@ local function wear(p,s,deal)
         if n<left then choice,left=v,n end
     end
     if not choice then return false end
-    table.insert(deal.take,1,{name=s.tool,slot=choice.slot,count=1})
+    table.insert(deal.take,1,{name=s.tool,slot=choice.slot,count=1,metadata=choice.metadata or {}})
     local n=left-s.wear
     if n<=0.001 then return true end
     local info=copy(choice.metadata)
@@ -335,7 +354,7 @@ local function settle(r,m,s,i,result)
     return true
 end
 local function gesture(p,s,ms)
-    if not p.source then return end
+    if not p.source or R.inCar(p) then return end
     local id=s.gesture or ""
     if not ms or id=="" then return send(p,"gesture",false) end
     local dict,clip=id:match("^(.+):(.+)$")
@@ -356,7 +375,7 @@ local function sell(r,m,s,i,still)
         table.insert(menu,{icon="cash",value=o.name,right=LM.currency(o.worth),label=o.count.." x "..ItemLabel(o.name)})
     end
     if #menu>0 then table.insert(menu,1,{icon="cash",value="*",right=LM.currency(prices["*"]),label=Say("sellAll")}) end
-    local choice=m.player:menu({items=menu,title=StepName(s),subtitle=Say("sellHelp"),near=point(r.spots[i]),reach=Config.reach+2})
+    local choice=m.player:menu({items=menu,title=StepName(s),subtitle=Say("sellHelp"),near=point(r.spots[i]),reach=R.reach(m.player,s)+2})
     if not choice or not prices[choice] or not still() then return false end
     local orders,deal={},{sale=0,take={}}
     for _,o in Kinds.offers(r,m,s) do
@@ -381,7 +400,8 @@ local function nearby(r,at,range)
     return best
 end
 local function refuse(r,m,s,i)
-    if not R.able(m.player) then return "unable" end
+    local unfit=R.unfit(m.player,s)
+    if unfit then return unfit end
     if remaining(r,s,i)==0 then return "empty" end
     if s.tool and s.tool~="" and not m.player:hasItem(s.tool) then return "needTool",{item=ItemLabel(s.tool)} end
     local check=Kinds[s.kind].ready
@@ -392,9 +412,9 @@ local function perform(r,m,s,i,stamp)
     local p=m.player
     local spot=r.spots[i]
     local function still()
-        if r.over or r.stamp~=stamp or r.members[m.cid]~=m or not r.todo[i] or not R.able(p) then return false end
+        if r.over or r.stamp~=stamp or r.members[m.cid]~=m or not r.todo[i] or R.unfit(p,s) then return false end
         local at=p:position()
-        return at~=nil and LM.sdk.distance(at,point(spot))<=Config.reach+1
+        return at~=nil and LM.sdk.distance(at,point(spot))<=R.reach(p,s)+1
     end
     local def=Kinds[s.kind]
     if def.menu then return sell(r,m,s,i,still) end
@@ -418,7 +438,7 @@ local function use(r,m)
     local kind=s and Kinds[s.kind]
     local at=m.player:position()
     if not at or not kind or kind.auto then return end
-    local i=nearby(r,at,Config.reach+1)
+    local i=nearby(r,at,R.reach(m.player,s)+1)
     if not i then return end
     local err,detail=refuse(r,m,s,i)
     if r.over or r.stamp~=stamp then return end
@@ -489,7 +509,7 @@ local function monitor(r)
         local who=m.player.source and player(m.player.source)
         if not who or not who.pos then return end
         observe(m,who.pos)
-        if not check or m.busy or r.over or stamp~=r.stamp or not R.able(m.player,true) then return end
+        if not check or m.busy or r.over or stamp~=r.stamp or R.unfit(m.player,s) then return end
         local i=nearby(r,who.pos,s.radius)
         if i and not r.busy[i] then auto(r,m,s,i) end
     end)
@@ -537,8 +557,33 @@ function R.gather(p,j,test)
     if R.join(p,r) then return r end
     return nil
 end
+-- Whether someone, or a vehicle the server knows of, is on a spot already: the work vehicle would push it, or be pushed.
+-- `leader`: who starts the round. They stand at the start, which may be beside the spot, so they are never in the way.
+function R.spotTaken(at,leader)
+    local room=Config.spotRoom
+    local function near(v)
+        return (v.zone or 0)==0 and type(v.pos)=="table" and LM.sdk.distance(v.pos,at)<room
+    end
+    for _,p in players() do if p.id~=leader and near(p) then return true end end
+    local ok,list
+    if type(objects)=="function" then ok,list=pcall(objects) end
+    for _,o in ok and type(list)=="table" and list or {} do
+        if o.kind=="vehicle" and near(o) then return true end
+    end
+    return false
+end
+-- The free spots of a job, in a random order.
+local function freeSpots(j,leader)
+    local free={}
+    for _,s in j.garage do
+        if not R.spotTaken(point(s),leader) then table.insert(free,math.random(1,#free+1),s) end
+    end
+    return free
+end
 local function vehicle(r,p)
     local j=r.job
+    local free=#j.garage>0 and freeSpots(j,p.source) or nil
+    if free and #free==0 then return "spotsTaken" end -- before the deposit
     if j.deposit>0 and not r.test then
         local b=R.book(p)
         if b.due and refund(p,b)==0 then return "noDeposit",{why=Why("busy")} end
@@ -554,13 +599,21 @@ local function vehicle(r,p)
         if not b.due then return "noDeposit",{why=Why(failure)} end
         if r.over then refund(p,b) return "noCar" end
     end
-    local opts={handoff=true}
-    local spot=#j.garage>0 and j.garage[math.random(1,#j.garage)] or nil
-    if spot then opts.at={spot[1],spot[2],spot[3]} opts.heading=spot[4] or 0 end
-    r.object=p.source and spawn_car(p.source,j.car,opts) or nil
-    if not r.object then return "noCar" end
-    local where=spot and point(spot) or p:position()
-    if where then r.carAt=xyz(where) end
+    local tried=false
+    for _,spot in free or {false} do
+        -- Someone may have come while the deposit was taken.
+        if spot and R.spotTaken(point(spot),p.source) then continue end
+        tried=true
+        local opts={handoff=true}
+        if spot then opts.at={spot[1],spot[2],spot[3]} opts.heading=spot[4] or 0 end
+        r.object=p.source and spawn_car(p.source,j.car,opts) or nil
+        if r.object then
+            local where=spot and point(spot) or p:position()
+            if where then r.carAt=xyz(where) end
+            return nil
+        end
+    end
+    return if tried then "noCar" else "spotsTaken"
 end
 local function mapPoints(r)
     for _,s in r.job.steps do
@@ -574,7 +627,8 @@ local function mapPoints(r)
         break
     end
 end
-function R.begin(r)
+-- With `keep`, a crew whose vehicle has no room yet stays together, and false comes back.
+function R.begin(r,keep)
     if r.started or r.over then return end
     local leader,j=r.members[r.leader].player,r.job
     local at=leader:position()
@@ -583,6 +637,13 @@ function R.begin(r)
     r.start=j.start[1] or {at.x,at.y,at.z}
     if j.car~="" then
         local err,args=vehicle(r,leader)
+        if err=="spotsTaken" and keep and not r.over then
+            local b=R.book(leader)
+            if b.due then refund(leader,b) end
+            r.started=false
+            broadcast(r,err,args,"error")
+            return false
+        end
         if err then return finish(r,err,args,"error") end
     end
     mapPoints(r)

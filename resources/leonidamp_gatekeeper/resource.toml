@@ -1,0 +1,4 @@
+description = "LeonidaMP gatekeeper: tells staff in the log what must not run beside LeonidaMP"
+version = "1.0.0"
+dependencies = ["leonidamp_core", "leonidamp_lib", "leonidamp_bridge"]
+server_scripts = ["leonidamp.luau", "lm_compat.luau", "config.luau", "server.luau"]

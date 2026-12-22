@@ -131,6 +131,7 @@ StepFields = {
 	map = { type = "check", default = false },
 	pick = select({ "free", "order", "random" }, "order"),
 	count = number(0, 100, 0),
+	by = select({ "foot", "vehicle", "both" }, "foot"), -- how one is there to do it. A kind may have its own default
 	radius = number(1, 50, 6),
 	seconds = number(1, 120, 4),
 	gesture = { type = "gesture", default = "" },
@@ -168,6 +169,14 @@ function J.atStart(job,spot)
     if not origin then return false end
     for i=1,3 do if math.abs(origin[i]-spot[i])>=(i==3 and 2 or 1) then return false end end
     return true
+end
+-- Whether a job's place on the map marks this point already: this job's, or another's that everyone sees.
+function J.marked(job,spot)
+    if J.atStart(job,spot) then return true end
+    for _,other in J.all do
+        if other.job=="" and J.atStart(other,spot) then return true end
+    end
+    return false
 end
 function J.markOf(job,step)
     local mark={}

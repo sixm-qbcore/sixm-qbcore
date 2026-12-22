@@ -78,40 +78,58 @@ local function drawLayer(layer,updates)
 end
 local ground,names,page={},{},false
 local function half(x) return math.round(2*x)/2 end
+-- Points less than half a metre apart are one spot. Measured from the first of them in the list, which doesn't change as
+-- one walks: on a grid, two points a hand apart fall on either side of a line and get a mark each.
+local function gather(list,pos)
+    local spots={}
+    for _,s in list do
+        local range,spot=distance(s,pos),nil
+        for _,other in spots do
+            local o=other.point
+            if math.abs(o[1]-s[1])<0.5 and math.abs(o[2]-s[2])<0.5 and math.abs(o[3]-s[3])<0.5 then spot=other break end
+        end
+        if not spot then
+            spot={point=s,range=range,entries={}}
+            table.insert(spots,spot)
+        end
+        spot.range=math.min(spot.range,range)
+        if s[5]==false then spot.marked=true end -- a place of the map has its own mark there
+        table.insert(spot.entries,{point=s,range=range})
+    end
+    local function nearer(a,b) return a.range<b.range end
+    for _,spot in spots do table.sort(spot.entries,nearer) end
+    table.sort(spots,nearer)
+    return spots
+end
 local function render()
     local pos=location()
     local sorted={}
+    local list=layout or (job and job.spots) or {}
     if pos then
-        for _,s in layout or (job and job.spots) or {} do
+        for _,s in list do
             table.insert(sorted,{point=s,range=distance(s,pos)})
         end
         table.sort(sorted,function(a,b) return a.range<b.range end)
     end
     mapLayer(sorted)
-    local seen,words,marks={}, {}, {}
-    local count=0
-    for _,entry in sorted do
-        local s=entry.point
+    local words,marks={}, {}
+    for i,spot in pos and gather(list,pos) or {} do
+        if i>12 then break end
+        local s=spot.point
         local key=`{half(s[1])},{half(s[2])},{half(s[3])}`
-        local title=s[4] or (job and job.text)
-        local existing=seen[key]
-        if existing then
-            if existing.text and title and not existing.text:find(title,1,true) then
-                existing.text=shorten(existing.text.." / "..title,64)
-            end
-            continue
-        end
-        count+=1
-        seen[key]={}
-        if count>12 then continue end
-        if entry.range<70 and s[5]~=false then
+        if spot.range<70 and not spot.marked then
             local style=surface(s)
             if style then table.insert(marks,{key,style}) end
         end
-        if entry.range<45 and title then
-            local word={id=key,x=s[1],y=s[2],z=s[3]+0.6,range=layout and 45 or 20,text=shorten(title,64)}
-            seen[key]=word
-            table.insert(words,word)
+        if spot.range>=45 then continue end
+        local text
+        for _,entry in spot.entries do
+            local title=entry.point[4] or (job and job.text)
+            if title and not text then text=title
+            elseif title and not text:find(title,1,true) then text..=" / "..title end
+        end
+        if text then
+            table.insert(words,{id=key,x=s[1],y=s[2],z=s[3]+0.6,range=layout and 45 or 20,text=shorten(text,64)})
         end
     end
     local nextGround=drawLayer(marker,marks)
@@ -151,7 +169,9 @@ local function hint()
     if not job or not job.prompt then return end
     local pos=location()
     if not pos then return end
-    for _,s in job.spots do if distance(s,pos)<=job.reach then return job.prompt end end
+    local reach=job.reach
+    if type(job.carReach)=="number" and supports(car,"health") and car.health() then reach=job.carReach end
+    for _,s in job.spots do if distance(s,pos)<=reach then return job.prompt end end
 end
 life.every(100,function()
     if not connected then return end

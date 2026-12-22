@@ -7,6 +7,11 @@ Config = {
 	-- false: only staff open it, with /face.
 	onCreate = true,
 
+	-- true: every player makes a face of their own. A character with a ready-made look comes to the screen the next time
+	-- they play, once, and leaves it with a face. The page for a new character still offers the ready-made looks, which
+	-- then last until this screen. false: only who chose "Your own face".
+	everyone = false,
+
 	drop = {}, -- pieces nobody may choose, by their hash: { ["c83bab95"] = true }
 }
 

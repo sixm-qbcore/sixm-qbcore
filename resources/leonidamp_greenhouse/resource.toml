@@ -1,0 +1,5 @@
+description = "LeonidaMP greenhouse: invented glowing contraband, crafting stations, peddlers and collectors"
+version = "1.0.0"
+dependencies = ["leonidamp_core", "leonidamp_lib", "leonidamp_bridge"]
+server_scripts = ["leonidamp.luau", "lm_compat.luau", "config.luau", "text.luau", "rules.luau", "store.luau", "server.luau", "trade.luau"]
+client_scripts = ["lm_compat.luau", "client.luau"]

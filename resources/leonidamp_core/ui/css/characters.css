@@ -1,0 +1,73 @@
+/* Who to play, and a new one. A rail on the left: the middle of the screen is where the character stands.
+   css/menus.css has the rows, the controls and --m. */
+#characters .frame{position:absolute;border-radius:0;inset-block:0;inset-inline-start:0;width:min(94vw,calc(490*var(--m)));display:flex;flex-direction:column;overflow:hidden;border-width:0;border-inline-end-width:1px;font-size:var(--s16);animation:rail-in var(--dur-3) var(--ease-out)}
+@keyframes rail-in{from{opacity:0;transform:translateX(calc(-24px*var(--side)))}}
+.brand{display:flex;align-items:center;gap:var(--s12);font-size:calc(19*var(--m));color:var(--fg)}
+.brand img{height:calc(34*var(--m));max-width:calc(190*var(--m));object-fit:contain}
+.brand img[src="leonidamp.png"]{height:calc(48*var(--m));width:calc(48*var(--m))}
+#characters{
+.brand{flex:none;padding:calc(24*var(--m)) calc(32*var(--m)) var(--s20);background:var(--slant);border-bottom:1px solid var(--line)}
+& header{flex:none;display:flex;align-items:center;justify-content:space-between;gap:var(--s16);padding:calc(28*var(--m)) calc(32*var(--m)) var(--s18)}
+& h1{font-size:calc(36*var(--m))}
+& h2{font-size:calc(26*var(--m))}
+& header .aside{flex:none;color:var(--fg);font:italic 700 var(--s18)/1 var(--font-display)}
+.rows{flex:0 1 auto;min-height:calc(76*var(--m));overflow:hidden auto;border-block:1px solid var(--line-strong)}
+.row{width:100%;min-height:calc(74*var(--m));padding-inline:calc(32*var(--m));text-align:start;animation:m-rise var(--dur-2) var(--ease-out) var(--delay) backwards}
+.row:active:enabled{transform:none}
+.row .name{flex:1;min-width:0;display:flex;align-items:center;gap:var(--s10);font-size:calc(23*var(--m))}
+.row .aside{max-width:44%;text-align:end;font-size:calc(15.5*var(--m))}
+.row:disabled{opacity:1;color:var(--muted);cursor:default}
+.mark{flex:none;order:-1;display:grid;place-items:center;width:calc(46*var(--m));height:calc(46*var(--m));background:var(--ink);border:1px solid var(--line-strong);font:italic 700 calc(19*var(--m))/1 var(--font-display)}
+.mark .icon{width:42%;height:42%}
+.row:hover:enabled .mark{border-color:var(--fg)}
+.row[aria-pressed=true] .mark{background:var(--plate-bg);border-color:var(--plate-bg);color:var(--plate-fg)}
+.rows.locked .row:not([aria-pressed=true]){cursor:progress}
+.row-wait{display:none}
+.rows.locked .row:not([aria-pressed=true]):is(:focus,:hover) .row-wait{display:block}
+}
+
+/* Under the list: money first, then the papers. */
+#characters{
+.below{flex:0 0 auto;display:flex;flex-direction:column;gap:var(--s16);padding:var(--s20) calc(32*var(--m)) 0}
+& dl{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line-strong);border:1px solid var(--line-strong)}
+& dl div{display:flex;flex-direction:column;gap:calc(2*var(--m));padding:calc(9*var(--m)) var(--s14);background:var(--surface)}
+& dl [data-fact=money]{order:-1;padding-block:var(--s12)}
+& dt{font-size:var(--s15);line-height:1.2}
+& dd{font-weight:600;font-size:var(--s17);line-height:1.3}
+& [data-fact=money] dd{font-size:calc(24*var(--m))}
+.ask p{margin-top:var(--s10);line-height:1.45}
+.busy{padding-block:var(--s18);font-weight:600}
+.wait{display:flex;align-items:center;gap:var(--s12)}
+.buttons{flex:none;display:flex;flex-wrap:wrap;gap:var(--s10);margin-top:auto;padding:var(--s20) calc(32*var(--m)) calc(32*var(--m))}
+.button{min-height:calc(54*var(--m));font-size:calc(19*var(--m))}
+.primary{flex:1}
+.fields{flex:0 1 auto;min-height:0;overflow-y:auto;display:grid;grid-template-columns:1fr 1fr;gap:var(--s18) var(--s12);padding:var(--s4) calc(32*var(--m)) var(--s20);animation:m-rise var(--dur-2) var(--ease-out) var(--delay) backwards}
+.fields .wide{grid-column:1/-1}
+}
+.dob{display:flex;gap:var(--s5)}
+.dob input{flex:1 1 0;padding:0 calc(3*var(--m));text-align:center}
+.dob .dob-y{flex-grow:1.35}
+.dob input::placeholder{font-weight:400;font-size:var(--s15)}
+.outfit .pair{display:flex;gap:var(--s8)}
+.outfit .choose{flex:1}
+#characters .outfit .button{flex:none;min-height:0;font-size:var(--s17)}
+
+/* Something is on its way: a light runs along a line. */
+.spinner{position:relative;flex:none;width:calc(30*var(--m));height:calc(3*var(--m));overflow:hidden;background:var(--line-strong)}
+.spinner::after{content:"";position:absolute;inset:0;width:45%;background:var(--accent);animation:run 1.2s linear infinite}
+@keyframes run{from{transform:translateX(-100%)}to{transform:translateX(230%)}}
+#person-coming{position:fixed;left:50%;bottom:3rem;z-index:900;transform:translateX(-50%);display:inline-flex;align-items:center;gap:var(--s12);padding:var(--s12) var(--s16);font-weight:600;font-size:var(--s16);pointer-events:none}
+#loading{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:var(--bg);transition:opacity var(--dur-exit) var(--ease-in)}
+#loading.clear{background:transparent}
+#loading.going{opacity:0;pointer-events:none}
+#loading>div{display:grid;justify-items:center;gap:var(--s18)}
+#loading .brand{font-size:calc(34*var(--m))}
+#loading .brand img[src="leonidamp.png"]{width:calc(84*var(--m));height:calc(84*var(--m))}
+#loading p{color:var(--muted);font-size:var(--s18)}
+#loading .spinner{width:calc(220*var(--m))}
+body:has(> #loading.clear:not([hidden])) :is(#characters,#person-coming){opacity:0}
+@media(max-height:800px){
+  #characters .brand{padding-block:var(--s12)}
+  #characters header{padding-block:var(--s18) var(--s12)}
+  #characters .fields{row-gap:var(--s12)}
+}

@@ -14,7 +14,7 @@ const C = (() => {
   const map = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
   const resource = typeof GetParentResourceName === 'function' ? GetParentResourceName() : null;
   const HEX = /^#[0-9a-f]{6}$/i;
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const calm = Motion.reduced;
   const num = (n) => Math.round(n).toLocaleString('en-US');
 
   function h(tag, props = {}, ...kids) {
@@ -44,71 +44,60 @@ const C = (() => {
 
   // ---------------------------------------------------------------- chips
 
-  const TONES = { 1: ['#e9e6f2', '#2b2d52'], 5: ['#d8486a', '#fff'], 25: ['#2f9c7a', '#fff'], 100: ['#3a3d66', '#fff'], 500: ['#8a63d2', '#fff'], 1000: ['#f29cbd', '#3b1730'], 5000: ['#f0c861', '#3a2a08'] };
+  // White, red and black only: what a chip is worth is written on it, and its marks tell it from its neighbours. [face, ink, marks]
+  const W = '#fff', K = '#0b0b0c', R = 'var(--accent)';
+  const TONES = { 1: [W, K, '#8a8a91'], 5: [R, W, W], 25: [K, W, W], 100: [W, K, R], 500: [K, W, R], 1000: [R, W, K], 5000: [W, R, K] };
   const VALUES = [5000, 1000, 500, 100, 25, 5, 1];
-  const toneOf = (n) => TONES[VALUES.find((v) => v <= n) ?? 1];
   const short = (n) => (n >= 1000 && n % 100 === 0 ? `${n / 1000}k` : n >= 10000 ? `${Math.round(n / 1000)}k` : String(n));
-  // One chip, seen from a little above.
+  // One chip: a square block with slanted marks on its edges.
   function chip(n, label = short(n)) {
-    const [back, ink] = TONES[n] ?? toneOf(n);
-    const g = [];
-    for (let i = 0; i < 6; i++) g.push(svg('rect', { x: 17, y: .9, width: 6, height: 5.4, fill: n === 1 ? '#8d8aa6' : '#fff', opacity: .92, transform: `rotate(${i * 60} 20 20)` }));
-    return svg('svg', { viewBox: '0 0 40 44', class: 'chip', 'aria-hidden': 'true' },
-      svg('path', { d: 'M1 20v4a19 19 0 0 0 38 0v-4z', fill: back }), svg('path', { d: 'M1 20v4a19 19 0 0 0 38 0v-4z', fill: '#000', opacity: .38 }),
-      svg('circle', { cx: 20, cy: 20, r: 19, fill: back }), ...g,
-      svg('circle', { cx: 20, cy: 20, r: 12.6, fill: back, stroke: '#fff', 'stroke-opacity': .55, 'stroke-width': .9, 'stroke-dasharray': '2 1.3' }),
-      Object.assign(svg('text', { x: 20, y: 20.6, 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: ink, 'font-size': label.length > 3 ? 9.5 : label.length > 2 ? 11.5 : 14, 'font-weight': 700 }), { textContent: label }));
+    const [face, ink, marks] = TONES[n] ?? TONES[VALUES.find((v) => v <= n) ?? 1];
+    return svg('svg', { viewBox: '0 0 40 45', class: 'token', 'aria-hidden': 'true' },
+      svg('path', { d: 'M0 0h40v45H0z', fill: face }), svg('path', { d: 'M0 40h40v5H0z', opacity: .45 }),
+      svg('path', { d: 'M15 0h13l-2 5H13zM14 35h13l-2 5H12zM0 14h5v10l-5 2zM35 16l5-2v12h-5z', fill: marks }),
+      svg('path', { d: 'M.5.5h39v44H.5z', fill: 'none', stroke: ink, opacity: .55 }),
+      Object.assign(svg('text', { x: 19.5, y: 20.8, 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: ink, 'font-size': label.length > 3 ? 13 : label.length > 2 ? 16 : 20 }), { textContent: label }));
   }
   // The fewest chips that make `n`, the largest at the bottom; its value is on the top one.
   function stack(n, most = 5) {
     const out = [];
     let left = n;
     for (const v of VALUES) while (left >= v && out.length < most) { out.push(v); left -= v; }
-    const el = h('span', { class: 'stack' }, out.map((v, i) => { const c = chip(v, i === out.length - 1 ? short(n) : ''); c.style.setProperty('--i', i); return c; }));
-    el.style.setProperty('--n', out.length);
-    return el;
-  }
-
-  // A number that runs to its new value.
-  function run(el, to) {
-    const from = Number(el.dataset.n ?? to), began = performance.now();
-    el.dataset.n = to;
-    if (from === to || calm.matches || document.hidden) { el.textContent = num(to); return; }
-    const turn = el.dataset.turn = String(began);
-    const step = (t) => {
-      if (!el.isConnected || el.dataset.turn !== turn) return;
-      const k = Math.min(1, Math.max(0, (t - began) / 500));
-      el.textContent = num(from + (to - from) * (1 - (1 - k) ** 3));
-      if (k < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
+    return h('span', { class: 'stack' }, out.map((v, i) => { const c = chip(v, i === out.length - 1 ? short(n) : ''); c.style.setProperty('--i', i); return c; }));
   }
 
   // ---------------------------------------------------------------- the bar, the odds, the hints
 
   function bar() {
     const p = state?.purse ?? {}, lost = Number(p.lost) || 0;
-    const had = $('purse').querySelector('.have b');
-    if (!had) {
-      $('purse').replaceChildren(h('span', { class: 'day' }), h('span', { class: 'have' }, chip(100, ''), h('b', {}), h('small', {}, word('chips'))));
-    }
-    run($('purse').querySelector('.have b'), Number(p.chips) || 0);
+    if (!$('purse').firstChild) $('purse').append(h('span', { class: 'day' }), h('span', { class: 'have' }, h('small', {}, word('chips')), h('b')));
+    Motion.count($('purse').querySelector('.have b'), Number(p.chips) || 0, num);
     $('purse').querySelector('.day').replaceChildren(...(lost ? [word(lost > 0 ? 'lost' : 'won'), h('b', {}, num(Math.abs(lost))), lost > 0 && p.limit > 0 && h('i', {}, `/ ${num(p.limit)}`)].filter(Boolean) : []));
   }
   function odds() {
     const rows = list(table.rows).map((r) => h('li', { class: r[2] && 'main' }, h('span', {}, str(r[0])), r[3] && h('i', {}, str(r[3])), h('b', {}, str(r[1]))));
-    $('odds').replaceChildren(h('header', {}, h('h2', {}, word('info')), h('button', { tabindex: -1, onclick: () => info(false) }, word('close'))),
+    $('odds').replaceChildren(h('header', {}, h('h2', {}, word('info')), h('button', { class: 'btn btn-ghost act', tabindex: -1, onclick: () => info(false) }, word('close'))),
       ...(rows.length ? [h('ul', {}, rows)] : []), ...list(table.info).map((t) => h('p', {}, str(t))));
   }
-  function info(on = $('odds').hidden) { $('odds').hidden = !on; $('info').setAttribute('aria-pressed', String(on)); }
+  let shown = false, folding = 0;
+  function info(on = !shown, now = false) {
+    const el = $('odds');
+    shown = on;
+    $('info').setAttribute('aria-pressed', String(on));
+    clearTimeout(folding);
+    const out = !on && !now && !el.hidden && !calm();
+    el.toggleAttribute('data-out', out);
+    if (out) folding = setTimeout(() => { el.hidden = true; }, 140); else el.hidden = !on;
+  }
   function hints() {
     if (!game) return;
-    const key = ([what, kb, gp]) => (pad ? gp : kb) && h('span', {}, what, h('b', {}, pad ? gp : kb));
+    const key = ([what, kb, gp]) => (pad ? gp : kb) && h('span', {}, h('b', { class: 'kbd' }, pad ? gp : kb), what);
     $('hints').replaceChildren(...[...game.hints(), [word('info'), 'I', null], [word('leave'), 'Esc', 'B']].map(key).filter(Boolean));
   }
   function told(text, good) {
     const el = $('told');
     el.textContent = str(text); el.toggleAttribute('data-good', good === true); el.toggleAttribute('data-on', true);
+    if (!good) Motion.flash(el, 'm-error');
     clearTimeout(toldTimer); toldTimer = setTimeout(() => el.removeAttribute('data-on'), 3600);
   }
 
@@ -139,7 +128,7 @@ const C = (() => {
 
   function key(k) {
     if (!table) return;
-    if (!$('odds').hidden && (k === 'leave' || k === 'info')) return info(false);
+    if (shown && (k === 'leave' || k === 'info')) return info(false);
     if (k === 'info') return info();
     if (game.key?.(k)) return;
     if (k === 'leave') return tell('leave');
@@ -161,21 +150,25 @@ const C = (() => {
 
   // ---------------------------------------------------------------- messages
 
-  function close() {
-    game?.stop?.();
-    clearTimeout(toldTimer);
-    table = state = game = at = null;
+  function wipe() {
+    if (table) return; // opened again meanwhile
     root.hidden = true;
     for (const el of [box, $('purse'), $('odds'), $('hints'), $('told')]) el.replaceChildren();
     $('told').removeAttribute('data-on');
   }
+  // From here on nothing is taken in any more; the picture fades by itself.
+  function shut() {
+    game?.stop?.();
+    clearTimeout(toldTimer);
+    table = state = game = at = null;
+  }
+  function close() { if (table) { shut(); Motion.close(wipe); } else if (!root.classList.contains('is-closing')) wipe(); }
   function open(m) {
-    close();
-    if (!Object.hasOwn(window.GAMES, str(m.game))) return;
+    if (!Object.hasOwn(window.GAMES, str(m.game))) return close();
+    shut(); wipe();
     table = m;
     const html = document.documentElement;
-    const style = typeof m.theme === 'string' ? m.theme : m.theme?.style;
-    html.dataset.theme = ['light', 'dark', 'auto'].includes(style) ? style : 'dark';
+    Motion.configure(m.theme, m.motion, 'dark');
     for (const name of ['accent', 'surface', 'text']) {
       const key = name === 'text' ? '--fg' : '--' + name;
       if (HEX.test(m.theme?.[name])) html.style.setProperty(key, m.theme[name]);
@@ -183,15 +176,17 @@ const C = (() => {
     }
     root.dataset.game = m.game;
     const s = m.setup ?? {};
-    $('title').textContent = str(m.title);
+    $('title').replaceChildren(h('span', {}, str(m.title)));
     $('limits').replaceChildren(...(s.min ? [h('span', {}, word('min'), h('b', {}, num(s.min))), h('span', {}, word('max'), h('b', {}, num(s.max)))] : []));
     const main = list(m.rows).find((r) => r[2]);
-    $('info').replaceChildren(h('i', {}, 'i'), main ? `${str(main[0])} ${str(main[1])}` : word('info'));
-    $('leave').textContent = word('leave');
-    odds(); info(false);
+    $('info').replaceChildren(h('i', { class: 'kbd' }, 'i'), main ? `${str(main[0])} ${str(main[1])}` : word('info'));
+    $('leave').replaceChildren(word('leave'));
+    odds(); info(false, true);
     root.hidden = false;
+    Motion.open();
     game = window.GAMES[m.game];
     game.start(box, s);
+    box.querySelectorAll('.m-item').forEach(Motion.item);
     hints();
   }
   $('info').addEventListener('click', () => info());
@@ -217,24 +212,46 @@ const C = (() => {
 
   // ---------------------------------------------------------------- the chips one bets with
 
-  // The row of chips: which one is in hand, kept from one table to the next.
+  // The row of chips: which one is in hand, kept from one table to the next, unless the game says where to `begin`. One mark slides under it.
   let hand = 0;
-  function rail(values, changed) {
-    const el = h('div', { class: 'rail' });
-    const set = (i) => { hand = Math.max(0, Math.min(values.length - 1, i)); [...el.children].forEach((b, k) => b.setAttribute('aria-pressed', String(k === hand))); changed?.(values[hand]); };
-    values.forEach((v, i) => el.append(h('button', { tabindex: -1, 'data-go': true, onclick: () => set(i), title: num(v) }, chip(v))));
-    set(Math.min(hand, values.length - 1));
-    return { el, get value() { return values[hand]; }, set, step: (by) => set(hand + by) };
+  function rail(values, changed, begin) {
+    let i = Math.min(begin ?? hand, values.length - 1);
+    const el = h('div', { class: 'rail' }, h('i', { class: 'pick' }), values.map((v, k) => h('button', { tabindex: -1, 'data-go': true, onclick: () => set(k), title: num(v) }, chip(v))));
+    function set(to) {
+      i = Math.max(0, Math.min(values.length - 1, to));
+      if (begin === undefined) hand = i;
+      el.style.setProperty('--at', i);
+      el.querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
+      changed?.(values[i]);
+    }
+    set(i);
+    return { el, get value() { return values[i]; }, set, step: (by) => set(i + by) };
   }
   // A button with the key that does the same.
-  const button = (name, what, go, kb, gp) => h('button', { class: `act ${name}`, tabindex: -1, 'data-go': true, 'data-key': kb, 'data-pad': gp, onclick: go }, h('span', {}, what), kb && h('kbd', {}, kb));
+  const button = (name, what, go, kb, gp) => h('button', { class: `btn btn-${name === 'main' ? 'primary' : 'ghost'} act ${name}`, tabindex: -1, 'data-go': true, 'data-key': kb, 'data-pad': gp, onclick: go }, h('span', {}, what), kb && h('kbd', { class: 'kbd' }, kb));
 
-  // A bar that empties in `left` ms.
+  // The line every table speaks with. A win is the plate and a number that counts up to it; it never says more than the server did.
+  function sayer(clocked) {
+    const text = h('strong'), what = h('small'), bar = h('i');
+    let value = h('b'), was;
+    const el = h('div', { class: 'say' }, h('div', {}, text, h('span', {}, what, value)), clocked && h('p', { class: 'clock' }, bar));
+    return { el, bar, set(line, label = '', amount = '', win = 0, format = (n) => `+${num(n)}`) {
+      if (text.textContent !== line) { text.textContent = line; Motion.flash(text, 'm-swap'); }
+      what.textContent = label;
+      el.toggleAttribute('data-won', win > 0);
+      const now = win > 0 ? format(win) : amount;
+      if (now === was) return;
+      was = now;
+      const next = h('b'); value.replaceWith(next); value = next; // a count that still runs ends with its element
+      if (win > 0) { Motion.count(value, 0, format); Motion.count(value, win, format); } else value.textContent = amount;
+    } };
+  }
+  // A bar that empties in `left` ms: how long one still has, so it lasts that long. In steps of a second when things should keep still.
   function clock(el, left, whole) {
     el.getAnimations().forEach((a) => a.cancel());
     el.style.transform = `scaleX(${left > 0 ? 1 : 0})`;
-    if (left > 0) el.animate([{ transform: `scaleX(${Math.min(1, left / (whole || left))})` }, { transform: 'scaleX(0)' }], { duration: left, fill: 'forwards' });
+    if (left > 0) el.animate([{ transform: `scaleX(${Math.min(1, left / (whole || left))})` }, { transform: 'scaleX(0)' }], { duration: left, fill: 'forwards', easing: calm() ? `steps(${Math.ceil(left / 1000)})` : 'linear' });
   }
 
-  return { $, h, svg, str, list, map, num, short, word, tell, chip, stack, run, rail, button, clock, calm, told, point, hints, get state() { return state; }, get table() { return table; }, get pad() { return pad; } };
+  return { $, h, svg, str, list, map, num, short, word, tell, chip, stack, rail, button, sayer, clock, calm, told, point, hints, get state() { return state; }, get table() { return table; }, get pad() { return pad; } };
 })();

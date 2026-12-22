@@ -287,10 +287,16 @@ local function outgoing(p)
  end
  return false
 end
+-- There are several phones: leonidamp_phone knows them all. Without it, the plain one.
+local function hasPhone(p)
+ local ok,answer=pcall(call,"leonidamp_phone","hasPhone",p.source)
+ if ok and type(answer)=="boolean" then return answer end
+ return p:hasItem("phone")
+end
 local function browse(p,mobile)
  if not ready then return unavailable(p)end
  local function valid()
-  return active(p) and (not mobile or (p:hasItem("phone") and not p.metadata.isDead and not p.metadata.cuffed))
+  return active(p) and (not mobile or (hasPhone(p) and not p.metadata.isDead and not p.metadata.cuffed))
  end
  local function screen(spec)
   spec.hold=mobile
@@ -336,6 +342,6 @@ if type(provide)=="function" then
   local list=owed(id)
   local job=p.job
   local rule=cfg.jobs[job.name]
-  return {issue=rule~=nil and job.onDuty and job.grade.level>=(rule.grade or 0),summary=#list.." unpaid / "..total(list)}
+  return {issue=rule~=nil and rule.menu~=false and job.onDuty and job.grade.level>=(rule.grade or 0),summary=#list.." unpaid / "..total(list)}
  end)
 end

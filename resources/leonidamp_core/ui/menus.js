@@ -207,6 +207,62 @@
 
 	const menu = document.getElementById('menu');
 	let shown = null; // {id, items, cursor, busy, back, free, rows, place, error}
+	let mouse = ''; // where it was: rows that scroll under a mouse at rest don't choose themselves
+	let trail = []; // titles from the first menu to this one
+
+	// Whether this is the list that was there, the next one, or one before it.
+	function wayTo(title) {
+		const at = trail.lastIndexOf(title);
+		if (at < 0) return trail.push(title) > 1 ? 'on' : 'first';
+		const same = at === trail.length - 1;
+		trail.length = at + 1;
+		return same ? 'same' : 'back';
+	}
+
+	// Scripts send ready words. Money in them becomes an element of its own, and runs from what the same menu
+	// showed there last time. Something that came or went (+$850) is no balance: it stays still.
+	const balances = new Map(); // title -> Map(place -> amount)
+	function moneyIn(title) {
+		const before = balances.get(title), now = new Map();
+		balances.delete(title);
+		balances.set(title, now);
+		if (balances.size > 20) balances.delete(balances.keys().next().value);
+		const sign = UI.money(0).slice(0, -1).replace(/[^\w\s]/g, '\\$&');
+		const sums = sign && new RegExp(`${sign}\\d[\\d,]*(?!\\.?\\d)`, 'g');
+		return (words, place) => {
+			const out = [];
+			let at = 0;
+			for (const { 0: written, index } of sums ? words.matchAll(sums) : []) {
+				const amount = Number(written.replace(/\D/g, ''));
+				if (UI.money(amount) !== written) continue;
+				const el = h('span', { class: 'sum' }, written);
+				if (place && !/[-+]$/.test(words.slice(0, index))) {
+					const key = `${place} ${out.length}`;
+					now.set(key, amount);
+					if (before?.has(key) && before.get(key) !== amount) {
+						Motion.count(el, before.get(key), UI.money);
+						Motion.count(el, amount, UI.money);
+					}
+				}
+				out.push(words.slice(at, index), el);
+				at = index + written.length;
+			}
+			return [...out, words.slice(at)].filter((part) => part !== '');
+		};
+	}
+
+	// What stands on the right: a sum, a number (with a bar for a share: 5 / 8, 60%), a word, or a few words.
+	const NUMBER = /^[-+x#×]?\s?\d[\d.,:]*(\s?[/·-]\s?\d[\d.,:]*)*\s?(%|x|m|km|g|kg|l|s|ms|h|min)?$/i;
+	function rightOf(words, parts) {
+		const sum = parts.some((part) => typeof part !== 'string');
+		const is = sum ? 'sum' : NUMBER.test(words) || !/[\p{L}\p{N}]/u.test(words) ? 'number' : words.length <= 18 ? 'word' : 'words';
+		const [, a, b = 100] = /^(\d+)(?:\s?%|\s?\/\s?(\d+))$/.exec(words) ?? [];
+		const share = a / b;
+		const bar = share <= 1 ? h('span', { class: 'bar', 'aria-hidden': 'true' }, h('i')) : null;
+		if (bar) Motion.bar(bar.firstChild, share);
+		return h('span', { class: 'right', 'data-is': is, 'data-up': words.startsWith('+') }, parts, bar);
+	}
+
 	const menuLayer = UI.layer(menu, 30, { key: onMenuKey, steps: true, focus: () => { if (!shown?.free) UI.focus(menu.querySelector('.rows')); } });
 
 	UI.handlers.menu = (message) => {
@@ -222,6 +278,13 @@
 		shown = { id: message.id, items, cursor: -1, busy: false, back: message.back === true, free: message.free === true };
 		if (shown.free) UI.setInput(message.pad ? 'pad' : 'keys');
 		const drawn = (item) => Object.hasOwn(ICONS, text(item.icon)) || Object.hasOwn(ART, text(item.icon));
+		const title = text(message.title);
+		const phone = title.startsWith('Phone / ');
+		const way = wayTo(title);
+		const money = moneyIn(title);
+		const scrolled = way === 'same' ? menu.querySelector('.rows')?.scrollTop : undefined;
+		const labels = items.map((item) => text(item.label));
+		const once = (label) => labels.indexOf(label) === labels.lastIndexOf(label);
 		const symbols = items.some(item => tileOf(item.blip) !== undefined);
 		const pictures = symbols || items.some(drawn);
 		function picture(item) {
@@ -231,19 +294,23 @@
 		}
 		shown.rows = items.map((item, i) => h('div', {
 			class: 'row', role: 'option', id: `menu-${i}`, 'aria-disabled': String(item.disabled === true),
-			onmousemove: () => moveTo(i),
+			onmousemove: (e) => {
+				const at = `${e.screenX} ${e.screenY}`;
+				if (at !== mouse) { mouse = at; moveTo(i); }
+			},
 			onclick: () => { if (isOpen(i)) { moveTo(i); choose(); } },
 		},
 			pictures ? h('span', { class: symbols ? 'picture symbols' : 'picture' }, picture(item)) : null,
 			h('span', { class: 'words' }, h('span', { class: 'name' }, text(item.label)),
 				text(item.description) ? h('span', { class: 'about' }, text(item.description)) : null),
-			text(item.right) ? h('span', { class: 'right' }, text(item.right)) : null));
-		if (!text(message.title).startsWith('Phone / ')) shown.rows.forEach(Motion.item);
+			text(item.right) ? rightOf(text(item.right), money(text(item.right), once(labels[i]) && labels[i])) : null));
+		if (!phone) shown.rows.forEach(Motion.item);
 		shown.indicator = h('i', { class: 'm-select', 'aria-hidden': 'true' });
 		shown.place = h('span', { class: 'place' });
 		shown.error = h('p', { class: 'error', role: 'alert', hidden: true });
-		const phone = text(message.title).startsWith('Phone / ');
 		menu.classList.toggle('phone-view', phone);
+		menu.dataset.way = way;
+		delete menu.dataset.busy;
 		shown.radial = !!message.radial && items.length === 10;
 		menu.classList.toggle('radial-view', shown.radial);
 		if (shown.radial) {
@@ -270,19 +337,28 @@
 		delete menu.dataset.app;
 		menu.removeAttribute('data-calling');
 		menu.replaceChildren(
-			h('header', {}, h('h1', { id: 'menu-title' }, text(message.title)), shown.place, text(message.subtitle) ? h('p', {}, text(message.subtitle)) : null),
+			h('header', {}, h('h1', { id: 'menu-title' }, title), shown.place, text(message.subtitle) ? h('p', {}, money(text(message.subtitle), '/')) : null),
 			h('div', { class: 'rows', role: 'listbox', tabindex: 0, 'aria-labelledby': 'menu-title' },
-				shown.indicator, items.length ? shown.rows : h('p', { class: 'say' }, t('menu_empty'))),
+				shown.indicator, items.length ? shown.rows : h('p', { class: 'say' }, icon('info'), t('menu_empty'))),
 			shown.error,
-			h('footer', {}, UI.hint('accept', t('menu_select')),
+			h('footer', {}, items.some((_, i) => isOpen(i)) ? h('span', { class: 'hint' }, ['↑', '↓'].map((key) => h('kbd', { class: 'on-keys', 'aria-hidden': 'true' }, key)), UI.cap('accept'), t('menu_select')) : null,
 				shown.back ? h('button', { tabindex: -1, 'aria-label': `${t('menu_back')} (${t('key_erase_long')})`, onclick: goBack }, UI.cap('erase'), icon('left'), t('menu_back')) : null,
 				h('button', { tabindex: -1, onclick: closeMenu }, shown.back ? UI.cap('escape', t('key_back')) : UI.cap('back'), icon('cross'), t('menu_close'))));
 		if (phone) phoneMenu(message);
 		menuLayer.show();
 		if (!shown.free && document.activeElement !== menu.querySelector('.rows') && UI.isFront(menuLayer)) UI.focus(menu.querySelector('.rows'));
-		const start = [keep, number(message.at, 0) - 1].find((i) => i >= 0 && isOpen(i));
-		moveTo(start ?? items.findIndex((_, i) => isOpen(i)));
+		const start = [keep, number(message.at, 0) - 1].find((i) => i >= 0 && isOpen(i)) ?? items.findIndex((_, i) => isOpen(i));
+		// It opens on its row, without travelling there.
+		const listbox = menu.querySelector('.rows');
+		if (scrolled !== undefined) listbox.scrollTop = scrolled;
+		else if (start > 0 && !shown.radial) listbox.scrollTop = shown.rows[start].offsetTop - (listbox.clientHeight - shown.rows[start].offsetHeight) / 2;
+		moveTo(start);
 	};
+
+	// Type that came late, or another size of the screen: the mark goes where its row is now.
+	const settle = () => { if (shown?.cursor >= 0) mark(shown.rows[shown.cursor]); };
+	document.fonts.addEventListener('loadingdone', settle);
+	window.addEventListener('resize', settle);
 
 	const isOpen = (i) => !!shown.items[i] && shown.items[i].disabled !== true;
 
@@ -292,20 +368,28 @@
 		shown.cursor = i;
 		const row = shown.rows[i];
 		row.setAttribute('data-cur', '');
-		if (shown.radial) {
-			menu.querySelector('.rows').setAttribute('aria-activedescendant', row.id);
-			return;
-		}
-		shown.indicator.style.height = row.offsetHeight + 'px';
-		shown.indicator.style.transform = 'translateY(' + row.offsetTop + 'px)';
-		row.scrollIntoView({ block: 'nearest' });
-		menu.querySelector('.rows').setAttribute('aria-activedescendant', row.id);
+		const listbox = menu.querySelector('.rows');
+		listbox.setAttribute('aria-activedescendant', row.id);
+		mark(row);
+		if (shown.radial) return;
+		// Above the first one that can be chosen there may be lines to read.
+		if (!shown.items.slice(0, i).some((_, n) => isOpen(n)) && row.offsetTop + row.offsetHeight <= listbox.clientHeight) listbox.scrollTo({ top: 0 });
 		shown.place.textContent = t('menu_position', { n: i + 1, max: shown.items.length });
+	}
+
+	function mark(row) {
+		if (!shown.radial) return Motion.select(menu.querySelector('.rows'), row);
+		shown.indicator.style.setProperty('--sel-x', row.offsetLeft + 'px');
+		shown.indicator.style.setProperty('--sel-y', row.offsetTop + 'px');
 	}
 
 	// The next row that can be chosen, going round at the ends when `by` is one step.
 	function walk(by) {
 		const total = shown.items.length;
+		if (shown.cursor < 0) { // nothing to choose, but maybe more to read
+			menu.querySelector('.rows').scrollBy({ top: Math.sign(by) * (shown.rows[0]?.offsetHeight ?? 0) });
+			return;
+		}
 		const round = Math.abs(by) === 1;
 		let i = shown.cursor;
 		for (let tries = 0; tries < total; tries += 1) {
@@ -347,13 +431,16 @@
 		const mine = shown;
 		if (!mine || mine.busy || !isOpen(mine.cursor)) return;
 		mine.busy = true;
+		menu.dataset.busy = '';
 		mine.error.hidden = true;
 		const answer = await UI.post('menuSelect', { id: mine.id, index: mine.cursor + 1 });
 		if (shown !== mine) return; // another menu is already there
 		if (answer.ok) { setTimeout(() => { if (shown === mine) hideMenu(); }, PATIENCE); return; }
 		mine.busy = false;
+		delete menu.dataset.busy;
 		mine.error.textContent = UI.errorText(answer.error);
 		mine.error.hidden = false;
+		Motion.flash(mine.rows[mine.cursor], 'm-error');
 	}
 
 	// To the menu before. This one stays until that one comes, so nothing blinks. The first one just closes.
@@ -376,7 +463,8 @@
 
 	function hideMenu() {
 		shown = null;
-		menuLayer.hide(() => { menu.replaceChildren(); refreshClock(); });
+		trail = [];
+		menuLayer.hide(() => { menu.replaceChildren(); delete menu.dataset.busy; refreshClock(); });
 	}
 
 	// dialog
@@ -447,8 +535,9 @@
 		const required = def.required === true;
 		const min = def.min === undefined ? null : number(def.min, null);
 		const max = def.max === undefined ? null : number(def.max, null);
+		const range = def.type === 'number' && min !== null && max !== null ? h('small', {}, `${UI.count(min)} – ${UI.count(max)}`) : null;
 		const wrap = (control, stop, read) => ({
-			name: text(def.name), stop, problem, read, el: h('div', { class: 'field' }, h('span', { class: 'label' }, label), control, problem),
+			name: text(def.name), stop, problem, read, el: h('div', { class: 'field' }, h('span', { class: 'label' }, label, range), control, problem),
 		});
 
 		if (def.type === 'check') {
@@ -508,7 +597,11 @@
 			field.problem.hidden = !error;
 			field.problem.textContent = error ?? '';
 			field.stop.toggleAttribute('aria-invalid', false);
-			if (error) { field.stop.setAttribute('aria-invalid', 'true'); first ??= field; } else if (value !== undefined) values[field.name] = value;
+			if (error) {
+				field.stop.setAttribute('aria-invalid', 'true');
+				Motion.flash(field.stop, 'm-error');
+				first ??= field;
+			} else if (value !== undefined) values[field.name] = value;
 		}
 		if (first) { UI.focus(first.stop); return; }
 		mine.busy = true;
@@ -519,6 +612,7 @@
 		mine.busy = false;
 		mine.error.textContent = UI.errorText(answer.error);
 		mine.error.hidden = false;
+		Motion.flash(mine.error, 'm-error');
 	}
 
 	function closeDialog() {

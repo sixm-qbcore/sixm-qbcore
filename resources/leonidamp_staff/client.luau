@@ -24,6 +24,38 @@ local function request(channel,key,args,reply)
     net.send(prefix..channel,n,key,args or {})
     if channel=="call" then life.after(15000,function() complete(n,fail("The server didn't answer.")) end) end
 end
+-- After a fault in a long flight the platform can stop moving people: noclip still says it is on and holds them in the
+-- air. So: a key that flies them held for a while, and nothing moved. Only Space and Ctrl count, which are the same on
+-- every keyboard. A step into a part of the world that still loads takes up to three seconds.
+local STUCK=6
+local held,look -- since when and where, and when to look again
+local function pushing()
+    if type(input)~="table" or type(input.down)~="function" then return false end
+    if type(input.overlay_busy)=="function" and input.overlay_busy() then return false end
+    if type(IsNuiFocused)=="function" and IsNuiFocused() then return false end
+    return input.down("space")==true or input.down("ctrl")==true
+end
+local function watchNoclip()
+    local t=now()
+    if look and t<look then return end
+    look=t+0.25
+    local self=me()
+    local entity=self and player(self.id)
+    local at=entity and entity.pos
+    if not at or not pushing() then held=nil return end
+    if held then
+        local x,y,z=at.x-held.x,at.y-held.y,at.z-held.z
+        if x*x+y*y+z*z>0.25 then held=nil end
+    end
+    if not held then held={t=t,x=at.x,y=at.y,z=at.z} return end
+    if t-held.t<STUCK then return end
+    held=nil
+    flags.noclip=false
+    noclip.set(false)
+    ui.notify("Noclip was stuck, so it is off. /noclip turns it on again.",6000)
+    net.send(prefix.."noclipped",false,"stuck")
+    render("tools",table.clone(flags))
+end
 local tools={}
 function tools.noclip(task,r)
     flags.noclip=task.on==true
@@ -89,6 +121,11 @@ signal("noclip",function()
     net.send(prefix.."noclipped",flags.noclip)
     render("tools",table.clone(flags))
 end)
+-- After build 196 (noclip.luau). They hold for whoever turns noclip on in this game, until this resource stops.
+if type(noclip)=="table" and type(noclip.set_speeds)=="function" then
+    local ok,why=pcall(noclip.set_speeds,FlightSpeeds)
+    if not ok then print("noclip.luau: "..tostring(why)) end
+end
 signal("open",function(payload)
     if type(payload)~="table" then return end
     payload.tools=flags
@@ -129,6 +166,7 @@ for _,action in {"close","pclose"} do
 end
 local bound=type(input)=="table" and type(input.has_key)=="function" and input.has_key("home")
 life.listen("tick",function()
+    if flags.noclip then watchNoclip() end
     if not bound or visible then return end
     if type(input.overlay_busy)=="function" and input.overlay_busy() then return end
     if input.pressed("home") then net.send(prefix.."key") end

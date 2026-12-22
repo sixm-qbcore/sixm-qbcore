@@ -30,16 +30,13 @@
 			const track = svg('g', { class: 'arc-' + name }, svg('path', { class: 'rail', d }));
 			if (redline) track.append(svg('path', { class: 'red', d, pathLength: 1, 'stroke-dasharray': `0 ${RED} 1 1` }));
 			track.append(svg('path', { class: 'fill', d, pathLength: 1 }));
+			if (redline) track.append(svg('path', { class: 'cuts', d, pathLength: 1 }));
 			return track;
-		}
-		const ticks = svg('g', { class: 'ticks' });
-		for (let i = 0; i <= 16; i++) {
-			ticks.append(svg('path', { d: i % 2 ? 'M100 19v3' : 'M100 19v7', transform: `rotate(${-135 + i * 270 / 16} 100 100)` }));
 		}
 		return svg('svg', { class: 'dial', viewBox: '0 0 200 200', 'aria-hidden': 'true' },
 			arc('speed', 'M36.36 163.64A90 90 0 1 1 163.64 163.64', true),
 			arc('fuel', 'M47.1 172.81A90 90 0 0 0 152.9 172.81'),
-			ticks, svg('path', { class: 'needle', d: 'M95 2h10l-5 26Z' }));
+			svg('path', { class: 'needle', d: 'M98 1h4v23h-4z' }));
 	}
 
 	let root = null;

@@ -76,6 +76,7 @@ local function counter(p,site)
   if #rows==0 then return p:notify(tr("fleetNone"),"error")end
   local selection=p:menu({title=site.label,items=rows,subtitle=tr("fleetHelp")})
   if type(selection)~="number" or not Jobs.here(p) or not p:isNear(site,6)then return end
+  if p.metadata.isDead or p.metadata.cuffed then return p:notify(tr("unable"),"error")end
   if not p.job.onDuty or rosters[p.job.name]~=list then return p:notify(tr("fleetDuty"),"error")end
   if selection>=0 then
    local entry=list[selection]

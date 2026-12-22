@@ -9,15 +9,23 @@ LeonidaMP is an independent GTA VI multiplayer platform. Join a roleplay city, h
 
 ## Downloads
 
-| Package | Direct download | Get started |
+| Package | Download | Get started |
 | :--- | :--- | :--- |
-| **[Resources](https://github.com/sixm-qbcore/sixm-qbcore/tree/main/resources)** | [39 RP resources · ZIP](https://github.com/sixm-qbcore/sixm-qbcore/archive/refs/heads/main.zip) | Extract the repository and open the resources folder. |
-| **[SixM Client](https://github.com/sixm-qbcore/sixm-qbcore/tree/main/sixm)** | [Windows x64 · EXE](https://sixm.run/api/v1/launcher/cmxxen63s003now1j8gjcsena/download) | Install the launcher, select **Play** and press **F8** to join a city. |
-| **[Server Artifacts](https://github.com/sixm-qbcore/sixm-qbcore/tree/main/artifacts)** | [Windows · ZIP](https://sixm.run/api/v1/files/releases/1.0.4/server/leonidamp-artifact-196-windows-x86_64.zip) / [Linux · TAR.XZ](https://sixm.run/api/v1/files/releases/1.0.0-admin-875cdac28618/server/leonidamp-artifact-196-linux-x86_64.tar.xz) | Extract the server package and open the admin panel on port **40180**. |
+| **[Resources](https://github.com/sixm-qbcore/sixm-qbcore/tree/main/resources)** | [49 RP resources · ZIP](https://github.com/sixm-qbcore/sixm-qbcore/archive/refs/heads/main.zip) | Extract the repository and open the resources folder. |
+| **[SixM Client](https://github.com/sixm-qbcore/sixm-qbcore/tree/main/sixm)** | [Windows x64 · EXE](https://sixm.run/en/download) | Install the launcher, select **Play** and press **F8** to join a city. |
+| **[Server Artifacts](https://github.com/sixm-qbcore/sixm-qbcore/tree/main/artifacts)** | [Windows · ZIP](https://sixm.run/en/artifacts) / [Linux · TAR.XZ](https://sixm.run/en/artifacts) | Extract the server package and open the admin panel on port **40180**. |
 
 [Latest client](https://sixm.run/en/download) · [Latest server builds](https://sixm.run/en/artifacts) · [Server key](https://sixm.run/en/keymaster) · [Developer docs](https://sixm.run/en/docs)
 
-[Installation and 39 resources](https://github.com/sixm-qbcore/sixm-qbcore/tree/main/resources) · [Credits and licences](https://github.com/sixm-qbcore/sixm-qbcore/blob/main/LICENSING.md)
+[Installation and 49 resources](https://github.com/sixm-qbcore/sixm-qbcore/tree/main/resources) · [Credits and licences](https://github.com/sixm-qbcore/sixm-qbcore/blob/main/LICENSING.md)
+
+## Build 10001 · Ten new resources
+
+[Heists](resources/leonidamp_heists) bring new calls to the [incident board](resources/leonidamp_incidents). On-duty police and medics can press **Y** to respond or **N** to pass. Open [quick menus](resources/leonidamp_quickmenu) with **F5** for actions and **F6** for your job.
+
+Carry a [backpack](resources/leonidamp_backpacks) with 40 slots and a 50 kg limit, or leave items in a [trunk or glovebox](resources/leonidamp_carstorage). Grow fictional plants in the [greenhouse](resources/leonidamp_greenhouse). The [arsenal](resources/leonidamp_arsenal) tracks ammunition per character. Inventory-to-weapon-wheel integration is still in development.
+
+Hosts can inspect conflicts with [Gatekeeper](resources/leonidamp_gatekeeper). [Workbench](resources/leonidamp_workbench) and [Test Lab](resources/leonidamp_testlab) are disabled by default. See [upgrade instructions](resources/#install-on-a-test-server) before replacing scripts.
 
 ## Inside a city
 
@@ -32,7 +40,18 @@ LeonidaMP is an independent GTA VI multiplayer platform. Join a roleplay city, h
 
 **[▶ English walkthrough](https://sixm.run/tutorials/leonidamp-guide.mp4)　 /　 [♫ Music only](https://sixm.run/tutorials/leonidamp-music.mp4)**
 
-## Screenshot gallery
+## Build 10001 previews
+
+Simulated interface captures from release QA. Select any image for full resolution.
+
+| [![Server browser](previews/10001/f8.png)](previews/10001/f8.png)<br>**Server browser** | [![Driving HUD](previews/10001/hud.jpg)](previews/10001/hud.jpg)<br>**Driving HUD** | [![Character selection](previews/10001/characters.png)](previews/10001/characters.png)<br>**Character selection** |
+| :---: | :---: | :---: |
+| [![Trunk and pockets](previews/10001/inventory.png)](previews/10001/inventory.png)<br>**Trunk and pockets** | [![Phone](previews/10001/phone.png)](previews/10001/phone.png)<br>**Phone** | [![Quick actions](previews/10001/radial.png)](previews/10001/radial.png)<br>**Quick actions** |
+| [![Garage](previews/10001/garage.png)](previews/10001/garage.png)<br>**Garage** | [![Repair](previews/10001/mechanic.png)](previews/10001/mechanic.png)<br>**Repair** | [![Body shop](previews/10001/body-shop.png)](previews/10001/body-shop.png)<br>**Body shop** |
+| [![Banking](previews/10001/bank.png)](previews/10001/bank.png)<br>**Banking** | [![Shop](previews/10001/shop.png)](previews/10001/shop.png)<br>**Shop** | [![Driving theory](previews/10001/school.png)](previews/10001/school.png)<br>**Driving theory** |
+| [![Blackjack](previews/10001/blackjack.png)](previews/10001/blackjack.png)<br>**Blackjack** | [![Roulette](previews/10001/roulette.png)](previews/10001/roulette.png)<br>**Roulette** | [![Staff console](previews/10001/staff.png)](previews/10001/staff.png)<br>**Staff console** |
+
+## Earlier city screenshots
 
 Select any image to open the original. [Explore the scripts](https://sixm.run/en/scripts).
 

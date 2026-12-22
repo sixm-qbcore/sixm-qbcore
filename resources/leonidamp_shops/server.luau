@@ -12,6 +12,12 @@ local function failed(p,code)
     LM.ui.notify(p,detail or reasons.other or Config.text.en.reasons.other,"error")
 end
 local function valid(p,place,quiet)
+    -- A menu may have been open since before they went down or into handcuffs.
+    local state=p.metadata or {}
+    if state.cuffed or state.isDead then
+        if not quiet then LM.ui.notify(p,text("unable"),"error") end
+        return false
+    end
     local limit=math.max(Config.reach,3+(tonumber(place.data.radius) or 0))
     if LM.character.isNear(p,place,limit) then return true end
     if not quiet then LM.ui.notify(p,text("walkedAway"),"warning") end
@@ -43,6 +49,17 @@ local function restriction(p,stock,line)
     if type(licences)=="table" and licences[needed] then return nil end
     return text("needsLicence",{licence=name("licences",needed)})
 end
+-- The item of a line, or nil while it isn't on the shelf. A weapon the game here can't give is never sold.
+local function onShelf(line)
+    local item=LM.sdk.shared.items[line.name]
+    if not item then return nil end
+    if line.arsenal or item.weapon then
+        local ok,known,why=pcall(call,"leonidamp_arsenal","supported",line.name)
+        if ok and known==false then return nil end
+        if line.arsenal and (not ok or known~=true or why~=nil) then return nil end
+    end
+    return item
+end
 local function order(p,place,title,stock,line,label)
     local accounts={}
     for _,key in Config.accounts do
@@ -53,6 +70,7 @@ local function order(p,place,title,stock,line,label)
         {type="select",name="account",required=true,label=text("payWith"),options=accounts,default=accounts[1].value}
     }})
     if not form or not checkout(p,place) then return end
+    if not onShelf(line) then return LM.ui.notify(p,text("soldOut"),"warning") end
     local warning=restriction(p,stock,line)
     if warning then return LM.ui.notify(p,warning,"error") end
     local fields={shop=title,item=label,count=form.count}
@@ -74,7 +92,7 @@ local function enter(p,place)
     browse(p,place,title,function()
         local rows={}
         for id,line in stock.items do
-            local item=LM.sdk.shared.items[line.name]
+            local item=onShelf(line)
             if not item then continue end
             local warning=restriction(p,stock,line)
             table.insert(rows,{value=id,label=item.label,right=LM.currency(line.price),disabled=warning~=nil,

@@ -7,6 +7,9 @@ ui_page = "ui/index.html"
 files = [
     "ui/index.html",
     "ui/css/theme.css",
+    "ui/css/components.css",
+    "ui/css/motion.css",
+    "ui/js/motion.js",
     "ui/mechanic.css",
     "ui/mechanic.js",
     "ui/icons.js",

@@ -13,7 +13,10 @@
   --muted: #a6a6ab;
   --dim: #8a8a91;
   --accent: #e3173e;
+  --accent-hover: #f2224c;
+  --accent-glow: rgb(227 23 62 / .35);
   --ok: #3ddc97;
+  --warn: #f5b301;
   --plate-bg: #f2f2f2; --plate-fg: #0b0b0c;
   --overlay: rgb(11 11 12 / .92);
   color-scheme: dark;
@@ -28,8 +31,11 @@
   --fg: #0b0b0c;
   --muted: #55555b;
   --dim: #6b6b72;
-  --accent: #e3173e;
+  --accent: #d0102f;    /* slightly darker red keeps AA contrast on white */
+  --accent-hover: #b80d29;
+  --accent-glow: rgb(208 16 47 / .22);
   --ok: #12a26a;
+  --warn: #b57f00;
   --plate-bg: #0b0b0c; --plate-fg: #f4f4f2;
   --overlay: rgb(244 244 242 / .94);
   color-scheme: light;
@@ -51,8 +57,9 @@
   --rise: 12px;     /* enter travel distance */
 }
 
+/* theme = "auto": the player's own system setting. */
 @media (prefers-color-scheme: light) {
-  :root[data-theme="auto"]  {
+  :root[data-theme="auto"] {
   --bg: #f4f4f2;
   --ink: #ebebe8;
   --surface: #ffffff;
@@ -62,14 +69,18 @@
   --fg: #0b0b0c;
   --muted: #55555b;
   --dim: #6b6b72;
-  --accent: #e3173e;
+  --accent: #d0102f;    /* slightly darker red keeps AA contrast on white */
+  --accent-hover: #b80d29;
+  --accent-glow: rgb(208 16 47 / .22);
   --ok: #12a26a;
+  --warn: #b57f00;
   --plate-bg: #0b0b0c; --plate-fg: #f4f4f2;
   --overlay: rgb(244 244 242 / .94);
   color-scheme: light;
-}
+  }
 }
 
+/* Ours, beside the guide's tokens: the pages use them. */
 :root {
   --white: #fff;
   --delay: 60ms;

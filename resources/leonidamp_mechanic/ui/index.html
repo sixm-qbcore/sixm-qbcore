@@ -1,35 +1,41 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Job sheet</title>
 <link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/motion.css">
 <link rel="stylesheet" href="mechanic.css">
+<script src="js/motion.js" defer></script>
 <script src="icons.js" defer></script>
 <script src="mechanic.js" defer></script>
 </head>
 <body>
 <!-- Filled in by mechanic.js. Everything from a message goes in as text, never as markup.
      No role="dialog" here: the platform turns the player's own menu keys off while one is shown. -->
-<main id="shop" hidden>
+<main id="shop" class="ui-root">
   <div id="stage"></div>
-  <nav id="rail"></nav>
-  <section id="tray">
-    <header><h1 id="title"></h1><span id="chosen"></span></header>
-    <div id="tabs" role="tablist"></div>
-    <div id="chips"></div>
-    <div id="scroll"></div>
-    <div id="extras"></div>
-  </section>
-  <aside id="sheet">
-    <header><h2 id="who"></h2><span id="sub"></span></header>
+  <div id="left" class="panel">
+    <nav id="rail"></nav>
+    <section id="tray">
+      <header><h1 id="title" class="plate display"><span></span></h1></header>
+      <div id="chosen"></div>
+      <div id="tabs" role="tablist"></div>
+      <div id="chips"></div>
+      <div id="scroll"></div>
+      <div id="extras"></div>
+    </section>
+  </div>
+  <aside id="sheet" class="panel">
+    <header><div class="eyebrow"><span id="client"></span><span id="sub"></span></div><h2 id="who" class="plate display"><span></span></h2></header>
     <ul id="state"></ul>
     <ul id="bill"></ul>
     <div id="labour"></div>
-    <div id="sum"></div>
+    <div id="sum" class="display"><span></span><strong></strong></div>
     <p id="note" role="status" aria-live="polite"></p>
-    <button id="done"></button>
+    <button id="done" class="btn btn-primary"></button>
     <div id="ways"></div>
   </aside>
   <div id="hints"></div>

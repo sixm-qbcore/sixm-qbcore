@@ -1,0 +1,62 @@
+/* Short-lived things: notices, pickups, the prompt, the progress bar, and the screen of a player who is down. */
+#notes,#news{position:fixed;display:flex;gap:6px;pointer-events:none;z-index:100}
+#notes{top:calc(4vh + var(--safe));inset-inline-end:calc(2vw + var(--safe));width:var(--note);flex-direction:column}
+body:has(#hud[data-road]:not([hidden])) #notes{top:calc(var(--safe) + 32vh + var(--shift));inset-inline-end:calc(var(--safe) + clamp(8px,1vh,16px))}
+#news{bottom:8vh;left:50%;translate:-50% 0;max-width:56vw;flex-wrap:wrap;justify-content:center}
+@keyframes off{to{opacity:0;transform:translateX(calc(16px*var(--side)))}}
+@keyframes ttl{to{transform:scaleX(0)}}
+
+.note{--kind:var(--fg);--mark:var(--bg);position:relative;display:flex;align-items:flex-start;gap:calc(.75*var(--r));padding:calc(.7*var(--r)) calc(.9*var(--r)) calc(.85*var(--r)) calc(.7*var(--r));overflow:hidden;pointer-events:auto;border-inline-start:4px solid var(--kind);animation:dock var(--dur-2) var(--ease-out)}
+.note[data-type=success]{--kind:var(--ok);--mark:var(--night)}
+.note[data-type=warning]{--kind:var(--warn);--mark:var(--night)}
+.note[data-type=error]{--kind:var(--accent);--mark:var(--on-accent,var(--white))}
+.note .badge{display:grid;place-items:center;flex:none;width:calc(1.75*var(--r));height:calc(1.75*var(--r));background:var(--kind);color:var(--mark)}
+.note .badge .icon{width:calc(1.1*var(--r));height:calc(1.1*var(--r))}
+.note .body{flex:1;min-width:0;align-self:center;line-height:1.35;overflow-wrap:anywhere}
+.note strong{display:block;margin-bottom:calc(.15*var(--r));font-size:max(16px,1.2*var(--r));font-weight:800;line-height:1.05}
+.note p{color:var(--fg)}
+.note strong + p{color:var(--muted)}
+.note .again{flex:none;padding:.1em .35em .15em;background:var(--plate-bg);color:var(--plate-fg);font:italic 800 max(14px,var(--r))/1 var(--font-display)}
+.note .again:empty{display:none}
+.ttl{position:absolute;inset:auto 0 0;height:2px;background:var(--kind);transform-origin:left;animation:ttl var(--ttl) linear forwards}
+.ttl:dir(rtl){transform-origin:right}
+.note:hover .ttl{animation-play-state:paused}
+.got{display:flex;align-items:center;gap:calc(.6*var(--r));padding-inline-end:calc(.9*var(--r));background:var(--overlay);color:var(--fg);overflow-wrap:anywhere;animation:rise var(--dur-2) var(--ease-out)}
+.got .by{order:-1;align-self:stretch;display:grid;place-items:center;min-width:calc(2.4*var(--r));padding:calc(.35*var(--r)) calc(.5*var(--r));background:var(--plate-bg);color:var(--plate-fg);font-size:max(17px,1.3*var(--r));font-weight:800;line-height:1}
+.got .icon{width:calc(1.25*var(--r));height:calc(1.25*var(--r))}
+.got[data-sign=down] .by{background:var(--accent);color:var(--on-accent,var(--white))}
+.got .name{font-size:max(14px,var(--r))}
+[data-leaving]{animation:off var(--dur-exit) var(--ease-in) forwards}
+
+/* These two take no focus. Hidden they fade out, and shown again meanwhile they come back from where they are. */
+#prompt,#progress{transition:opacity var(--dur-exit) var(--ease-in),display var(--dur-exit) allow-discrete}
+:is(#prompt,#progress)[hidden]{opacity:0}
+#prompt{position:fixed;inset-inline-end:calc(2vw + var(--safe));bottom:calc(13vh + var(--safe));max-width:55vw;display:flex;align-items:stretch;background:var(--overlay);animation:rise var(--dur-2) var(--ease-out)}
+#prompt kbd{order:-1;display:grid;place-items:center;min-width:calc(2.5*var(--r));padding:calc(.4*var(--r)) calc(.6*var(--r));border:0;background:var(--plate-bg);color:var(--plate-fg);font:italic 800 max(18px,1.35*var(--r))/1 var(--font-display);text-transform:uppercase}
+#prompt .caps{align-self:center;padding:calc(.5*var(--r)) var(--r) calc(.55*var(--r)) calc(.8*var(--r));font-size:max(15px,1.1*var(--r));line-height:1.1}
+#prompt .caps:dir(rtl){padding:calc(.5*var(--r)) calc(.8*var(--r)) calc(.55*var(--r)) var(--r)}
+body:has(.screen:not([hidden])) #prompt{visibility:hidden}
+
+:root{--bar:min(clamp(360px,22.5*var(--r),630px),92vw)}
+#progress{position:fixed;left:50%;bottom:13vh;translate:-50% 0;width:var(--bar);padding:calc(.5*var(--r)) calc(.9*var(--r)) calc(.7*var(--r));background:var(--overlay);border:0;animation:rise var(--dur-2) var(--ease-out)}
+#progress .text{display:flex;align-items:center;gap:calc(.9*var(--r));font-size:max(15px,1.15*var(--r));line-height:1.05}
+#progress .text > :first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+#progress .text b{font-size:max(22px,1.75*var(--r));font-weight:800;line-height:1.1}
+#progress .run{display:flex;align-items:center;gap:calc(.75*var(--r));min-height:calc(1.5*var(--r))}
+#progress .track{flex:1;height:max(6px,.4*var(--r))}
+#progress kbd{min-width:1.7em;height:1.7em;font-size:.9em}
+#progress .stop{display:flex;align-items:center;gap:calc(.4*var(--r));font:italic 700 max(13px,.9*var(--r))/1 var(--font-display);text-transform:uppercase}
+#progress .track i{position:relative;overflow:hidden;transition:transform var(--dur-1) linear}
+#progress .track i::after{content:"";position:absolute;inset:0;width:40px;background:var(--accent);animation:sheen var(--sheen) linear infinite}
+@keyframes sheen{from{transform:translateX(-100%)} to{transform:translateX(1200%)}}
+
+/* Down: a band across the screen, above the map. The time left is the largest thing on it. */
+#death{background:var(--scrim)}
+#death .downed{position:fixed;inset-inline:0;bottom:22vh;display:flex;align-items:center;gap:calc(1.5*var(--r)) calc(3*var(--r));padding:calc(1.75*var(--r)) max(3vw,calc(50vw - 34*var(--r))) calc(1.9*var(--r));border-width:3px 0 0;box-shadow:none;animation:rise var(--dur-3) var(--ease-out)}
+#death .words{flex:1;min-width:0}
+#death h1{font-size:max(32px,3*var(--r))}
+#death p{margin-top:calc(.6*var(--r));color:var(--muted);font-size:max(15px,1.125*var(--r))}
+#death .clock{display:grid;justify-items:end;font-size:max(13px,.95*var(--r))}
+#death .clock b{color:var(--fg);font-size:max(56px,5*var(--r));font-weight:800;line-height:.9}
+#death .button{min-height:max(48px,3.5*var(--r));padding-inline:calc(1.5*var(--r)) calc(1.75*var(--r));font-size:max(17px,1.25*var(--r));animation:rise var(--dur-2) var(--ease-out)}
+@media (max-width:1000px){#death .downed{flex-wrap:wrap}}

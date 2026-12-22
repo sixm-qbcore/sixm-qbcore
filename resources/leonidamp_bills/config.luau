@@ -18,13 +18,15 @@ Config = {
 -- Who writes bills: jobs of leonidamp_core/config/jobs.luau with `society = true`.
 -- max: the largest bill. grade: the lowest grade that may, 0 unless given. share: percent of
 -- it for who wrote it, 0 unless given. refuse = false: nobody can say no to it.
+-- menu = false: no line to write a bill in the quick menu and the phone of that job; /bill still works. For police who
+-- should use Fine there, say.
 -- A fine that is paid on the spot is /fine of leonidamp_jobs. A bill by the police is for someone
 -- who has to pay, and can't or won't do it now.
 Config.jobs = {
 	ambulance = { max = 5000 },
 	mechanic = { max = 10000, share = 20 },
 	taxi = { max = 1000, share = 50 },
-	cardealer = { max = 20000, share = 5 },
+	cardealer = { max = 1000000, share = 5 }, -- a vehicle with its margin has to fit
 	police = { max = 10000, grade = 1, refuse = false },
 }
 

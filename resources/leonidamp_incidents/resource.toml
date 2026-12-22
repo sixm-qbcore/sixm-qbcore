@@ -1,0 +1,5 @@
+description = "LeonidaMP Incident board: calls for the jobs on duty, on their map, one question at a time"
+version = "1.0.0"
+dependencies = ["leonidamp_core", "leonidamp_lib", "leonidamp_bridge"]
+server_scripts = ["leonidamp.luau", "lm_compat.luau", "config.luau", "rules.luau", "server.luau"]
+client_scripts = ["leonidamp.luau", "lm_compat.luau", "client.luau"]

@@ -49,6 +49,24 @@ local function describe(entry)
 end
 
 local history,active={},{}
+-- What each player does now. It begins only here, with a gesture this script sent. From then on their game, their
+-- place, their state and the clock can only take it away: nothing a game says can make one up.
+local doing,serial={},0
+local leash=2.5 -- metres they may drift: a pose, a push. More is walking, which ends it
+local function current(id)
+    local g=type(id)=="number" and doing[id]
+    if not g then return nil end
+    local actor,entity=LM.player(id),player(id)
+    local pos=entity and entity.pos
+    if pos and not g.at then g.at={x=pos.x,y=pos.y,z=pos.z} end
+    if not actor or actor.citizenid~=g.owner or actor.metadata.isDead or actor.metadata.cuffed
+        or not entity or type(entity.car)=="table" or (g.ends and now()>=g.ends)
+        or (pos and LM.sdk.distance(pos,g.at)>leash) then
+        doing[id]=nil
+        return nil
+    end
+    return g.name
+end
 local function blocked(actor)
     local entity=actor.source and player(actor.source)
     local reason
@@ -58,14 +76,18 @@ local function blocked(actor)
     return reason~=nil
 end
 local function stop(actor)
-    if actor.source then LM.network.send(actor.source,channel.."stop") end
+    if not actor.source then return end
+    doing[actor.source]=nil
+    LM.network.send(actor.source,channel.."stop")
 end
 local function perform(actor,entry)
     if not entry or blocked(actor) then return end
     local gender=entry.sex
     if not gender or gender=="" then gender=if actor.sex=="f" then "f" else "m" end
     local args={s=gender,sex=if gender=="f" then "female" else "male"}
-    LM.network.send(actor.source,channel.."play",LM.lib.format(entry.dict,args),LM.lib.format(entry.clip,args),entry.ms)
+    serial+=1
+    LM.network.send(actor.source,channel.."play",LM.lib.format(entry.dict,args),LM.lib.format(entry.clip,args),entry.ms,serial)
+    doing[actor.source]={name=entry.name,owner=actor.citizenid,serial=serial,ends=entry.ms and now()+entry.ms/1000+1}
     if Config.recent<1 then return end
     local previous=history[actor.citizenid] or {}
     local latest={entry}
@@ -163,8 +185,21 @@ LM.events.registerCommand("e",{playersOnly=true,help=function()return text("help
     args={{name="name",optional=true,type="string",help="a name of the menu, or stop"}}},command)
 LM.network.listen(channel.."hello",function(id,supported)
     LM.network.send(id,channel.."keys",{menu=Config.menuKey,stop=Config.stopKey})
-    if supported==false then LM.ui.notify(id,text("old"),"warning") end
+    if supported==false then
+        doing[id]=nil
+        LM.ui.notify(id,text("old"),"warning")
+    end
 end)
+-- Their own latest one only: word of an earlier one may come after the next has begun.
+LM.network.listen(channel.."over",function(id,n)
+    if doing[id] and doing[id].serial==n then doing[id]=nil end
+end)
+-- Someone who walks off and comes back is not still at it, even if nobody asked meanwhile.
+LM.lifecycle.every(500,function()
+    for id in table.clone(doing) do current(id) end
+end)
+-- For other resources: the id of the gesture this player does now ("handsup"), or nil. Reads only.
+if type(provide)=="function" then provide("currentGesture",current) end
 LM.network.listen(channel.."menu",function(id)
     local actor=LM.player(id)
     if actor and LM.events.cooldown(id,"emotes",0.7) then LM.events.thread(open,actor) end
@@ -172,5 +207,6 @@ end)
 LM.events.on("playerDown",stop)
 LM.events.on("playerUnloaded",function(actor,_,id)
     if active[id]==actor then active[id]=nil end
+    if id then doing[id]=nil end
     history[actor.citizenid]=nil
 end)

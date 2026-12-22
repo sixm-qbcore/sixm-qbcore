@@ -12,6 +12,8 @@ local drawn = {} -- the ids of the marks on the ground
 local standing = "" -- who stands where, as one text
 local there = {} -- the same people: place id -> true
 local asked_at = -10
+local rows = {} -- their numbers in the game's list, by place id
+local poses = {} -- place id -> {act, till}: what the person there was asked to do
 local alone = false -- a screen shows the player from near: nobody stands in the picture
 net.on("leonidamp:client:alone", function(on)
 	alone = on == true
@@ -109,10 +111,14 @@ local function stand(list, at)
 	if key == standing or now() - asked_at < 1.5 then
 		return
 	end
+	local numbers = {}
+	for i, spot in people do
+		numbers[spot.id] = i
+	end
 	asked_at = now()
 	local called, ok = pcall(peds.place, out)
 	if called and ok then
-		standing, there = key, ids
+		standing, there, rows = key, ids, numbers -- a new list ends every pose: World.draw asks again
 	elseif not called then
 		standing = key -- a bad value stays bad: don't ask again for it
 		print("people at places: " .. tostring(ok))
@@ -122,7 +128,52 @@ end
 -- The character list shows its people with the same call, which replaces ours: once it is done,
 -- those of the places are asked for again.
 function World.again()
-	standing, there = "?", {}
+	standing, there, rows = "?", {}, {}
+end
+
+-- The people at places can raise their hands or cower, and be aimed at (after build 196). Only the resource that put
+-- them there may ask the game for it, so others ask here, by the number of the place.
+local has_acts = has_people and type(peds.act) == "function"
+local ACTS = { hands_up = true, cower = true }
+local function pose_all()
+	for id, pose in poses do
+		local over = now() >= pose.till
+		if rows[id] then
+			pcall(peds.act, rows[id], if over then "stand" else pose.act)
+		end
+		if over then
+			poses[id] = nil
+		end
+	end
+end
+if type(provide) == "function" then
+	-- "hands_up", "cower", or anything else to stand again. It ends after 5 seconds without being said again. Whether
+	-- somebody stands there who can.
+	provide("keeperPose", function(id, act)
+		if not has_acts or type(id) ~= "number" then
+			return false
+		end
+		if ACTS[act] then
+			poses[id] = { act = act, till = now() + 5 }
+		elseif poses[id] then
+			poses[id].till = now()
+		end
+		pose_all()
+		return rows[id] ~= nil
+	end)
+	-- The place whose person this player points a gun at, or nil. Their own game's word.
+	provide("keeperAimed", function()
+		local called, number
+		if has_people and type(peds.aimed) == "function" then
+			called, number = pcall(peds.aimed)
+		end
+		for id, row in called and number and rows or {} do
+			if row == number then
+				return id
+			end
+		end
+		return nil
+	end)
 end
 
 -- Called with the places this player may use.
@@ -135,5 +186,6 @@ function World.draw(list, at)
 	end
 	if has_people and not Preview.on() then
 		stand(at and list or {}, at)
+		pose_all()
 	end
 end

@@ -14,7 +14,16 @@ local function hasRole(p,location)
     local job=location.data.job
     return not job or LM.roles.hasJob(p,job,tonumber(location.data.grade))
 end
+-- Up and with free hands. Checked again after every wait: a menu may have been open since before.
+local function able(p)
+    local state=p.metadata or {}
+    return not state.cuffed and not state.isDead
+end
 local function near(p,location,quiet)
+    if not able(p) then
+        if not quiet then message(p,"unable","error") end
+        return false
+    end
     local distance=math.max(3+(tonumber(location.data.radius) or 0),Config.reach)
     if LM.character.isNear(p,location,distance) then return true end
     if not quiet then message(p,"walkedAway","warning") end
@@ -32,8 +41,9 @@ local function throttle(p)
     return false
 end
 local function lookup(p,id)
-    for _,v in LM.garage.getVehicles(p) or {} do
-        if v.id==id then return v end
+    local fleet=LM.garage.getVehicles(p) or {}
+    for _,v in fleet do
+        if v.id==id then return v,fleet end
     end
 end
 local function occupied(v)
@@ -67,32 +77,84 @@ local function locationText(v,map)
     local assigned=map and map[v.garage]
     return say("stored",{garage=if assigned then pretty(assigned) else v.garage})
 end
-local function spawnPoints(place,multiple)
+-- The spots of a place: its own name, then name-2, name-3...
+local function spawnPoints(place)
     local result={}
     local prefix=place.name.."-"
     for _,spot in LM.registry.getPlaces("vehiclespawn") or {} do
         if spot.name~=place.name then
-            if not multiple or spot.name:sub(1,#prefix)~=prefix or not spot.name:sub(#prefix+1):match("^%d+$") then continue end
+            if spot.name:sub(1,#prefix)~=prefix or not spot.name:sub(#prefix+1):match("^%d+$") then continue end
         end
         local entry={name=spot.name,at={x=spot.x,y=spot.y,z=spot.z},heading=tonumber(spot.data.heading) or spot.heading,
             label=if spot.ownLabel~="" then spot.ownLabel else nil,index=tonumber(spot.name:match("%-(%d+)$")) or 1}
         table.insert(result,entry)
-        if not multiple then break end
     end
     table.sort(result,function(a,b)return a.index<b.index end)
     return result
 end
-local function spawn(p,id,point)
-    return vehicles.takeOut(p,id,{expectedOwner=p.citizenid,heading=point.heading,at=point.at})
+-- What stands on a spot: "vehicle" and which, "taken" (somebody else), "self" (only the one who asks) or nil.
+-- Their own empty vehicle doesn't count: the core puts it away as the next one comes out.
+local function blocker(p,at,fleet)
+    local entity=player(p.source)
+    local zone=entity and entity.zone
+    local margin=math.clamp(tonumber(Config.spotRoom) or 3.5,0,150)
+    local own={}
+    for _,v in fleet or {} do
+        if v.state=="out" and v.object and not occupied(v) then own[v.object]=true end
+    end
+    if type(objects)=="function" then
+        for _,o in objects() do
+            if o.kind=="vehicle" and not own[o.id] and o.pos and o.zone==zone and LM.sdk.distance(o.pos,at)<margin then return "vehicle",o.id end
+        end
+    end
+    local found
+    for _,peer in players() do
+        if peer.pos and peer.zone==zone and LM.sdk.distance(peer.pos,at)<margin then
+            if peer.id~=p.source then return "taken" end
+            found="self"
+        end
+    end
+    return found
+end
+local held={} -- spots a vehicle is on its way to, by name
+-- Whether the spot its owner picked may be used as it is now. They saw what was there, so that is no reason against
+-- it, and people move; a vehicle that came since is.
+local function picked(p,point,fleet)
+    if not point.chosen then return false end
+    local what,object=blocker(p,point.at,fleet)
+    return what~="vehicle" or object==point.seen
+end
+-- Waits. Brings it out on the spot its owner picked, else on the first free one, on the one they stand on if no other
+-- is. All taken and none picked: in front of them, so that nobody can close a garage by standing or parking there.
+local function spawn(p,place,id,points,fleet)
+    if #points==0 then return vehicles.takeOut(p,id,{expectedOwner=p.citizenid}) end
+    local tried,choice={},false
+    for _,wanted in {"chosen","free","self"} do
+        for _,point in points do
+            choice=choice or point.chosen==true
+            if held[point.name] or tried[point] then continue end
+            if wanted=="chosen" then
+                if not picked(p,point,fleet) then continue end
+            elseif (blocker(p,point.at,fleet) or "free")~=wanted then continue end
+            if not access(p,place,true) then return nil,"too_far" end
+            held[point.name],tried[point]=true,true
+            local called,v,why=pcall(vehicles.takeOut,p,id,{expectedOwner=p.citizenid,heading=point.heading,at=point.at})
+            held[point.name]=nil
+            if not called then error(v,0) end
+            if v or why~="no_space" then return v,why end
+        end
+    end
+    if choice or next(tried) or not access(p,place,true) then return nil,"no_space" end
+    return vehicles.takeOut(p,id,{expectedOwner=p.citizenid})
 end
 local function retrieve(p,place,id)
     if not access(p,place) or not throttle(p) then return false end
     local map=locations()
-    local spot=spawnPoints(place,false)[1] or {}
-    local v=lookup(p,id)
+    local points=spawnPoints(place)
+    local v,fleet=lookup(p,id)
     if not access(p,place) then return false end
     if not v or not available(p,v,place,map) then message(p,"moved","error") return false end
-    local ok,reason=spawn(p,id,spot)
+    local ok,reason=spawn(p,place,id,points,fleet)
     if not ok then failure(p,reason) return false end
     message(p,"takenOut","success",{label=v.label})
     return true
@@ -147,23 +209,14 @@ local function garage(p,place)
     end
 end
 
-local function rank(p,points,home)
+local function rank(p,points,home,fleet)
     if #points<2 then return points end
     local origin=LM.character.position(p)
-    local entity=player(p.source)
-    local zone=entity and entity.zone
-    local people=players()
-    local margin=math.clamp(tonumber(Config.spotRoom) or 3.5,0,150)
     local rows={}
     for i,point in points do
         point.distance=origin and LM.sdk.distance(origin,point.at) or 0
-        point.busy=false
-        for _,peer in people do
-            if peer.pos and peer.zone==zone and LM.sdk.distance(peer.pos,point.at)<margin then
-                point.busy=true
-                break
-            end
-        end
+        local what,object=blocker(p,point.at,fleet)
+        point.busy,point.seen=what~=nil,object
         rows[i]={value=i,label=point.label or say("spot",{n=i}),right=math.floor(point.distance).." m",
             description=if point.busy then say("spotTaken") else nil}
     end
@@ -171,6 +224,7 @@ local function rank(p,points,home)
     local selected=LM.ui.menu(p,{title=say("whereTitle"),subtitle=say("whereHelp"),items=rows})
     if selected=="garage" then return nil end
     local preferred=points[selected]
+    if preferred then preferred.chosen=true end
     table.sort(points,function(a,b)
         if a==b then return false end
         if a==preferred or b==preferred then return a==preferred end
@@ -181,19 +235,17 @@ local function rank(p,points,home)
     return points
 end
 local function deliver(p,place,id,home)
-    local points=spawnPoints(place,true)
+    local points=spawnPoints(place)
+    local fleet=LM.garage.getVehicles(p)
     if not near(p,place,true) then return false end
-    local order=rank(p,points,home)
+    local order=rank(p,points,home,fleet)
     if not order then return false end
     local car=vehicles.get(id)
     if not car or car.state~="stored" or car.citizenid~=p.citizenid then return nil end
-    if #order==0 then order[1]={} end
-    for _,spot in order do
-        if not access(p,place,true) then return false end
-        local ok,why=spawn(p,id,spot)
-        if ok then return true end
-        if why~="no_space" then failure(p,why,"warning") break end
-    end
+    if not access(p,place,true) then return false end
+    local ok,why=spawn(p,place,id,order,fleet)
+    if ok then return true end
+    if why~="no_space" then failure(p,why,"warning") end
     return false
 end
 local function cost(v)

@@ -1,34 +1,82 @@
-#screen,#clip,.shade,#cover { position:fixed; inset:0 }
-#screen { background:var(--bg); transition:opacity var(--dur-exit) var(--ease-in) }
-#screen:not(.outside):is(:not(.playing),.no-video) { background:var(--ground,var(--bg)) }
-#screen:not(.outside):is(:not(.playing),.no-video) .shade { display:none }
+html { font-size:clamp(12px,min(.83333vw,1.4815vh),32px) }
+body { overflow:hidden; font-size:max(14px,1rem); line-height:1.45; font-variant-numeric:tabular-nums }
+[hidden] { display:none!important }
+#screen { position:fixed; inset:0; overflow:hidden; color:var(--fg); background:var(--ground,var(--bg)); transition:opacity var(--dur-exit) var(--ease-in) }
+#clip,.shade,.bands { position:absolute; inset:0 }
+#screen[data-theme] { --muted:var(--fg) }
 #screen.leaving { opacity:0; pointer-events:none }
 #screen.cinema { transition-delay:var(--before) }
 #screen.hurry { transition-delay:0s }
 #screen.outside { background:transparent }
-#screen:is(.no-video,.outside) #clip,#screen.bare .shade,#screen.no-music :is(#mute,#volume),#screen:is(.bare,.no-buttons) .controls { display:none }
+#screen:is(.no-video,.outside) #clip,#screen.no-music :is(#mute,#volume),#screen.bare .controls,#screen.no-buttons .controls > :not(#hint) { display:none }
+
+/* The ground: slanted bands, as in F8. They give way to a clip. */
+.bands i { position:absolute; inset-block:0; background:var(--accent); transform:skewX(calc(-19deg * var(--side))) }
+.bands i:nth-child(1) { inset-inline-start:46%; width:7%; opacity:.22 }
+.bands i:nth-child(2) { inset-inline-start:54.4%; width:27%; opacity:.13 }
+.bands i:nth-child(3) { inset-inline:82.8% -30%; opacity:.07 }
+#screen:is(.playing:not(.no-video),.outside) .bands { display:none }
+/* Over a clip, as much darker as config.luau says, the words get a panel of their own. */
 #clip { width:100%; height:100%; object-fit:cover }
-.shade { background:var(--bg); opacity:var(--video-dim,.2) }
-#cover { display:grid; grid-template:100% / 100%; place-items:center; pointer-events:none; overflow:hidden }
-#cover > * { grid-area:1 / 1 }
+.shade { display:none; background:var(--bg); opacity:var(--video-dim,.2) }
+#screen:is(.playing:not(.no-video),.outside) .shade { display:block }
+#screen:is(.playing:not(.no-video),.outside,.failed) #info { padding:1.5rem 1.75rem 1.75rem; background:var(--bg); border:1px solid var(--line-strong); border-inline-start:4px solid var(--accent) }
+#screen:is(.playing:not(.no-video),.outside,.failed) #wordmark { font-size:3.5rem }
+#screen:is(.playing:not(.no-video),.outside,.failed) #steps { margin-top:1.5rem }
+#screen:not(.no-bars)::after { content:""; position:absolute; inset:5vh 4vw; border-block:1px solid var(--line-strong); pointer-events:none }
+
+/* The logo stands on the bands, or in the waves of the song. */
+#cover { position:absolute; inset-block:0 6vh; inset-inline:50% 0; display:grid; grid-template:100% / 100%; place-items:center; pointer-events:none }
+#cover > * { grid-area:1 / 1; flex:none }
 #waves { width:var(--wave-size); height:var(--wave-size) }
-#waves:not([hidden]) ~ #logo { width:calc(var(--wave-size) * var(--disc) * var(--logo,1)); max-height:80vmin; max-width:80vmin }
-#logo { width:clamp(120px,calc(24vw * var(--logo,1)),60vw); max-height:45vh; object-fit:contain }
-#wordmark { font-size:clamp(44px,calc(6vw * var(--logo,1)),14vw); box-shadow:var(--edge); letter-spacing:.01em }
-#screen:not(.no-bars) #cover:after { content:""; position:absolute; inset:5vh 4vw; border-block:1px solid var(--line-strong) }
-#screen:not(.ready) #wordmark:after { content:""; display:block; height:4px; background:var(--accent); animation:load 1.2s var(--ease-out) infinite; width:22% }
-@keyframes load { from { transform:translateX(0) } to { transform:translateX(345%) } }
-.status,.controls,.hint { position:fixed; bottom:8vh; display:flex; align-items:center; gap:12px; background:var(--bg); padding:8px; animation:rise var(--dur-2) var(--ease-out) }
-.status { inset-inline-start:4vw; padding-inline-start:16px; font:italic 700 max(18px,1.375rem) var(--font-display); text-transform:uppercase; letter-spacing:.02em }
-.dot { width:8px; height:8px; background:var(--accent); border-radius:50% }
-.ready .dot { background:var(--ok) }
-.controls { inset-inline-end:4vw; gap:6px }
-.hint { inset-inline-end:4vw; margin-bottom:70px }
-button { height:44px; padding:0 16px }
-.enter { background:var(--accent); color:var(--on-accent,#fff); box-shadow:var(--edge); font-size:18px }
-.icon { width:44px; padding:10px }
+#logo { width:min(calc(26vw * var(--logo,1)),60vw); max-height:80vh; object-fit:contain; opacity:0; transform:scale(.98); transition:opacity var(--dur-3) var(--ease-out),transform var(--dur-3) var(--ease-out) }
+#logo.in { opacity:1; transform:none }
+#waves:not([hidden]) ~ #logo { width:calc(var(--wave-size) * var(--disc) * var(--logo,1)); max-width:80vmin; max-height:80vmin }
+
+#info { position:absolute; inset-inline-start:4vw; bottom:10vh; width:min(41vw,54rem); display:flex; flex-direction:column; align-items:flex-start }
+#info > * { margin:0 }
+.kicker { display:flex; align-items:center; gap:.6rem; font:italic 700 1.125rem/1 var(--font-display); text-transform:uppercase; letter-spacing:.02em }
+.kicker::before { content:""; width:1.25rem; height:.7rem; background:var(--accent); transform:skewX(-19deg) }
+#wordmark { margin-top:.9rem; max-width:100%; font:italic 800 7.5rem/.98 var(--font-display); text-transform:uppercase; padding:.06em .2em .1em; overflow-wrap:anywhere }
+#wordmark.long { font-size:4rem }
+.plate:dir(rtl) { transform-origin:right!important }
+
+/* What has been done, what is being waited for, what is still to come. */
+#steps { align-self:stretch; margin-top:2.25rem; padding:0; list-style:none; font-size:max(14px,1.125rem); display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:1rem }
+#steps li { color:var(--muted) }
+#steps li[data-now] { color:var(--fg); font-weight:600 }
+#steps li[data-done] { color:var(--fg) }
+#steps i { display:block; position:relative; height:max(3px,.25rem); margin-bottom:.75rem; overflow:hidden; background:var(--line-strong) }
+#steps i::before { content:""; position:absolute; inset:0; background:var(--fg); transform:scaleX(0); transform-origin:left; transition:transform var(--dur-3) var(--ease-out) }
+#steps i:dir(rtl)::before { transform-origin:right }
+#steps [data-done] i::before { transform:none }
+#steps [data-now] i::after { content:""; position:absolute; inset-block:0; inset-inline-start:0; width:34%; background:var(--accent); animation:sweep 1.2s linear infinite }
+@media (prefers-reduced-motion:reduce) { #steps [data-now] i::after { animation:none!important; width:100% } }
+[data-motion=reduced] #steps [data-now] i::after { animation:none!important; width:100% }
+@keyframes sweep { from { transform:translateX(calc(-100% * var(--side))) } to { transform:translateX(calc(300% * var(--side))) } }
+#steps b { margin-inline-end:.4em; font-weight:600 }
+.late #steps [data-now] i,.failed #steps [data-now] i { background:var(--accent) }
+.late #steps [data-now] i::after,.failed #steps [data-now] i::after { display:none }
+
+.status { margin-top:1.75rem!important; min-height:3.5rem; display:flex; align-items:center; gap:1rem; animation:m-rise var(--dur-2) var(--ease-out) }
+#status { order:1 }
+#count { order:2; color:var(--muted) }
+#enter { height:3.5rem; padding:0 2.25rem; font-size:1.625rem }
+#tip { margin-top:1.75rem!important; min-height:2.9em; font-size:max(14px,1.125rem); display:flex; align-items:baseline; gap:.75rem; color:var(--muted) }
+#tip span,#status,#steps bdi { unicode-bidi:plaintext }
+#tipLabel { flex:none; font-size:max(12px,.875rem); font-style:italic; color:var(--fg); border-color:var(--line-strong) }
+
+.controls { position:absolute; inset-inline-end:4vw; bottom:10vh; display:flex; align-items:center; gap:.5rem; animation:m-rise var(--dur-2) var(--ease-out) }
+.controls .btn { height:2.75rem; font-size:max(14px,1rem) }
+.controls .icon { width:2.75rem; padding:.65rem }
 .icon svg { width:100%; height:100%; fill:currentColor }
 #keep svg { fill:none; stroke:currentColor; stroke-width:2 }
 #keep[aria-pressed=true] { box-shadow:var(--start) }
-#volume { appearance:none; width:10rem; height:5px; background:linear-gradient(to right,var(--fg) var(--fill),var(--line-strong) var(--fill)); margin:0 10px }
+#volume { appearance:none; width:10rem; height:5px; background:linear-gradient(to var(--to,right),var(--fg) var(--fill),var(--line-strong) var(--fill)); margin:0 .6rem }
+#volume:dir(rtl) { --to:left }
 #volume::-webkit-slider-thumb { appearance:none; background:var(--accent); width:10px; height:18px }
+
+/* It gave up: no screen any more, only what was missing, over the world. */
+#screen.failed { background:none; pointer-events:none }
+.failed :is(.bands,#clip,.shade,#cover,.controls,#tip,#corner),#screen.failed::after { display:none!important }
+.failed #info { animation:m-rise var(--dur-2) var(--ease-out) }

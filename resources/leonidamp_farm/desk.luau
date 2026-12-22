@@ -1,7 +1,7 @@
 Desk={}
 local R=Rounds
 local function nearby(p,place)
-    if not R.able(p) then p:notify(Say("unable"),"error") return false end
+    if not R.able(p) then p:notify(Say(R.able(p,true) and "getOut" or "unable"),"error") return false end
     if p:isNear(place,6) then return true end
     p:notify(Say("walkedAway"),"warning")
     return false
@@ -21,14 +21,47 @@ local function names(r)
     for i,id in r.order do list[i]=r.members[id].player.fullname end
     return list
 end
+local function clock(seconds)
+    seconds=math.max(0,math.ceil(seconds))
+    return string.format("%d:%02d",seconds//60,seconds%60)
+end
+local function interactKey()
+    local key=(LM.sdk.shared.config.keys or {}).interact
+    return (type(key)=="string" and key~="" and key or "e"):upper()
+end
+-- Who has the menu of a job's place open now, by citizen id. It was made before a crew came, grew or went, so then they
+-- get it again. Not one left open for long: another menu may cover it.
+local watching={}
+function Desk.renew(id)
+    for cid,w in table.clone(watching) do
+        if w.job~=id or now()-w.at>120 then continue end
+        watching[cid]=nil
+        w.old=true
+        LM.events.thread(Desk.open,w.player,w.place,true)
+    end
+end
 local function lobby(r,place)
     r.view=(r.view or 0)+1
     local version,p=r.view,r.members[r.leader].player
     local rows={{icon="check",value="go",label=Say("crewGo")}}
     for _,who in names(r) do table.insert(rows,{label=who,disabled=true,icon="person"}) end
-    local go=p:menu({items=rows,title=Say("crewTitle"),subtitle=Say("crewHelp"),near=place,timeout=Config.crewWait,back=false})
+    rows[1].right=Say("crewSize",{count=#r.order,most=r.job.crew})
+    local left=math.max(1,r.waitTill-now())
+    local go=p:menu({items=rows,title=Say("crewTitle"),subtitle=Say("crewHelp",{name=r.name,key=interactKey(),time=clock(left)}),
+        near=place,timeout=left,back=false})
     if r.over or r.started or version~=r.view then return end
-    if go=="go" and nearby(p,place) then R.begin(r) else R.dissolve(r) end
+    if go~="go" or not nearby(p,place) then return R.dissolve(r) end
+    if R.begin(r,true)==false then
+        r.waitTill=math.max(r.waitTill,now()+30)
+        return lobby(r,place)
+    end
+    Desk.renew(r.job.id)
+end
+-- Someone left a crew that still waits.
+function Desk.crewChanged(r)
+    if r.over or r.started or not r.place then return end
+    LM.events.thread(lobby,r,r.place)
+    Desk.renew(r.job.id)
 end
 local function start(p,place,j,choice)
     if not R.allowed(p,j) then return p:notify(Say("notForYou"),"warning") end
@@ -38,16 +71,25 @@ local function start(p,place,j,choice)
     if type(choice)=="table" then
         if choice.job.id~=j.id or not R.join(p,choice) then return p:notify(Say("crewGone"),"warning") end
         p:notify(Say("crewIn",{name=choice.name}),"success",8000)
-        choice.members[choice.leader].player:notify(Say("crewJoined",{name=p.fullname}),"success")
+        for cid,m in choice.members do
+            if cid~=p.citizenid then m.player:notify(Say("crewJoined",{name=p.fullname}),"success") end
+        end
+        choice.waitTill=now()+Config.crewWait
+        Desk.renew(j.id)
         return LM.events.thread(lobby,choice,place)
     end
     if choice~="start" and choice~="crew" then return end
     local r=R.gather(p,j)
     if not r then return end
     if choice=="start" then return R.begin(r) end
-    for _,other in LM.players.nearbyPlayers(p.source,15) do
-        if not R.of[other.citizenid] then other:notify(Say("crewCall",{name=p.fullname,job=j.label}),"info",8000) end
+    r.waitTill,r.place=now()+Config.crewWait,place
+    local call=Say("crewCall",{name=p.fullname,job=j.label,key=interactKey(),time=clock(Config.crewWait)})
+    -- Only those who could join: the others would come for nothing.
+    for _,other in LM.players.nearbyPlayers(p.source,Config.crewCall) do
+        if R.of[other.citizenid] or not R.able(other,true) or not R.allowed(other,j) or R.wait(other,j)>0 then continue end
+        other:notify(call,"info",12000)
     end
+    Desk.renew(j.id)
     lobby(r,place)
 end
 local function teams(rows,j)
@@ -60,6 +102,7 @@ local function teams(rows,j)
     table.sort(list,function(a,b) return a.name<b.name end)
     for _,r in list do
         table.insert(rows,{label=Say("joinCrew",{name=r.name}),right=Say("crewSize",{count=#r.order,most=j.crew}),
+            description=Say("joinCrewHelp",{names=table.concat(names(r),", "),time=clock((r.waitTill or now())-now())}),
             disabled=#r.order>=j.crew,icon="people",value=r})
     end
 end
@@ -103,8 +146,10 @@ function Desk.round(p,r,why)
     local result=p:menu({title=r.job.label,subtitle=why,items=rows,near=false,at=at})
     if result=="stop" and R.of[p.citizenid]==r then R.leave(p) end
 end
-function Desk.open(p,place)
+-- `again`: brought up again because a crew changed. Then nothing is said to someone who has gone on meanwhile.
+function Desk.open(p,place,again)
     local j=Jobs.all[place.name]
+    if again and (not p.source or not j or not j.live or R.of[p.citizenid] or not R.able(p) or not p:isNear(place,6)) then return end
     local function off() p:notify(Say("jobOff"),"warning") end
     if not j or not j.live then return off() end
     if not nearby(p,place) then return end
@@ -118,7 +163,11 @@ function Desk.open(p,place)
         return Desk.round(p,existing,reason)
     end
     while true do
+        local watch={job=j.id,player=p,place=place,at=now()}
+        watching[p.citizenid]=watch
         local choice=p:menu({items=choices(p,j),title=j.label,subtitle=j.about~="" and j.about or nil})
+        if watch.old then return end -- a newer one shows it
+        if watching[p.citizenid]==watch then watching[p.citizenid]=nil end
         if not choice or not nearby(p,place) then return end
         j=Jobs.all[place.name]
         if not j or not j.live then return off() end

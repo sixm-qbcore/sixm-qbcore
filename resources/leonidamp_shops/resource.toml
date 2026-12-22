@@ -1,4 +1,4 @@
 description = "LeonidaMP shops: general stores, hardware, clinics, gun shops, dealerships"
 version = "1.0.0"
 dependencies = ["leonidamp_core", "leonidamp_lib", "leonidamp_bridge"]
-server_scripts = ["leonidamp.luau", "lm_compat.luau", "config.luau", "vehicles.luau", "server.luau", "dealership.luau"]
+server_scripts = ["leonidamp.luau", "lm_compat.luau", "config.luau", "defaults.luau", "vehicles.luau", "server.luau", "dealership.luau"]

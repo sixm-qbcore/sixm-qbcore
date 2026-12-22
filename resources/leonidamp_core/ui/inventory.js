@@ -18,12 +18,13 @@
 	let carry = null; // {side, slot, count}: picked up with the keyboard or a controller
 	let drag = null;
 	let pending = false;
+	let later = null; // put down while the server still answered the move before
 	let error = '';
 
 	const layer = UI.layer(root, 10, { key: onKey, letter: onLetter, focus: () => focusSlot() });
 
 	const inv = (side) => (side === 'other' ? data?.other : data?.player);
-	const itemAt = (side, slot) => inv(side)?.items.find((i) => i.slot === slot) ?? null;
+	const itemAt = (side, slot) => inv(side)?.bySlot.get(slot) ?? null;
 	const chosen = () => itemAt(at.side, at.slot);
 	const otherSide = (side) => (side === 'player' ? 'other' : 'player');
 
@@ -57,6 +58,38 @@
 		return button;
 	}
 
+	// What lies under the mouse, in words. The chosen one has its card.
+	const tip = h('div', { class: 'tip', 'aria-hidden': 'true', hidden: true });
+	let over = null;
+	let tipTimer = 0;
+	function hideTip() {
+		clearTimeout(tipTimer);
+		tip.hidden = true;
+	}
+	root.addEventListener('pointerover', (e) => {
+		const tile = e.target.closest?.('.slots > .tile') ?? null;
+		if (tile === over) return;
+		over = tile;
+		hideTip();
+		if (tile && !tile.classList.contains('empty')) tipTimer = setTimeout(showTip, 300);
+	});
+	root.addEventListener('pointerleave', () => { over = null; hideTip(); });
+	root.addEventListener('pointerdown', hideTip, true);
+	function showTip() {
+		const { side, slot } = over?.dataset ?? {};
+		const item = over?.isConnected && itemAt(side, Number(slot));
+		if (!item || drag || carry || (at.side === side && at.slot === Number(slot))) return;
+		tip.replaceChildren(h('strong', {}, text(item.label) || text(item.name)),
+			h('span', {}, [`${UI.count(item.count)} ×`, item.weight > 0 ? UI.weight(item.weight) : ''].filter(Boolean).join(' · ')),
+			...(text(item.description) ? [h('p', {}, text(item.description))] : []));
+		tip.hidden = false;
+		const box = over.getBoundingClientRect();
+		const own = tip.getBoundingClientRect();
+		const x = within(box.left + (box.width - own.width) / 2, 8, window.innerWidth - own.width - 8);
+		const y = box.top - own.height - 6 < 8 ? box.bottom + 6 : box.top - own.height - 6;
+		tip.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
+	}
+
 	// Wait until new slots and carried items are on screen. Group reads and writes
 	// so even two full trays need only one layout per sizing pass.
 	const pendingNames = new Set();
@@ -83,7 +116,7 @@
 			// Keep a near miss on one line. Otherwise use the full two-line space.
 			const scales = long.map((name) => name.clientWidth / name.scrollWidth);
 			long.forEach((name, i) => {
-				if (scales[i] >= 0.9) name.style.fontSize = `${size * scales[i] * 0.98}px`;
+				if (scales[i] >= 0.9 && size * scales[i] >= 10.5) name.style.fontSize = `${size * scales[i] * 0.98}px`;
 				else name.dataset.lines = '2';
 			});
 			long = long.filter(clipped);
@@ -112,11 +145,13 @@
 	const badge = (item) => (item.drawn ? h('span', { class: 'drawn' }, t('inventory_drawn')) : null);
 	const lifted = (item, n) => h('span', { class: 'tile lifted', 'data-kind': itemKind(item) }, contents(item, n));
 
+	const say = (el, words) => { if (el.textContent !== words) el.textContent = words; };
+
 	function drawTray(side) {
 		const tray = trays[side];
 		const box = inv(side);
-		tray.title.textContent = text(box.label) || t('inventory_title');
-		tray.used.textContent = t('inventory_weight', { used: UI.weight(box.weight), max: UI.weight(box.maxWeight) });
+		say(tray.title, text(box.label) || t('inventory_title'));
+		say(tray.used, t('inventory_weight', { used: UI.weight(box.weight), max: UI.weight(box.maxWeight) }));
 		const load = box.maxWeight > 0 ? Math.min(1, box.weight / box.maxWeight) : 0;
 		Motion.bar(tray.fill, load);
 		tray.gauge.dataset.level = load >= 0.98 ? 'full' : load >= 0.85 ? 'high' : 'fine';
@@ -130,14 +165,15 @@
 			const item = itemAt(side, i + 1);
 			const left = item && carry?.side === side && carry.slot === i + 1 ? item.count - carry.count : item?.count;
 			const key = item ? `${item.name}|${item.kind}|${item.label}|${left}|${item.usable}|${item.drawn}` : '';
-			if (tray.drawn[i] === key) return;
-			tray.drawn[i] = key;
+			const [was, before] = tray.drawn[i] ?? [];
+			if (was === key) return;
+			tray.drawn[i] = [key, item && { name: item.name, count: item.count }];
 			button.replaceChildren(...(item ? [...contents(item, left), badge(item)].filter(Boolean) : []));
-			button.title = item ? text(item.label) || text(item.name) : "";
+			if (item && before?.name === item.name && before.count !== item.count) Motion.flash(button.querySelector('.count'), 'm-bump');
 			button.classList.toggle('empty', !item);
 			if (item) button.dataset.kind = itemKind(item);
 			else delete button.dataset.kind;
-			button.setAttribute('aria-label', item ? `${button.title}, ${item.count}` : t('inventory_slot_empty'));
+			button.setAttribute('aria-label', item ? `${text(item.label) || text(item.name)}, ${item.count}` : t('inventory_slot_empty'));
 			button.toggleAttribute('data-gone', left === 0);
 		});
 	}
@@ -182,8 +218,14 @@
 		};
 	}
 
-	function drawDetails() {
+	// Drawn again only when something in it changed: a click that is under way needs its button to stay.
+	let drawnDetails = '';
+	function drawDetails(anew) {
 		const item = chosen();
+		const other = data[otherSide(at.side)];
+		const now = JSON.stringify([at, item, panel, error, carry, carry && itemAt(carry.side, carry.slot), data.nearby, data.drop, other?.label, panel === 'split' && freeSlot(at.side)]);
+		if (!anew && now === drawnDetails) return;
+		drawnDetails = now;
 		const warning = error ? h('p', { class: 'error', role: 'alert' }, error) : null;
 		let body;
 		let acts;
@@ -214,19 +256,16 @@
 	const shut = () => h('button', { class: 'action last', 'data-action': 'back', onclick: close },
 		UI.cap('back', text(UI.keys.inventory)), icon('cross'), t('inventory_close'));
 
-	// Picture, name, kind, description, amount and weight: each skin lays them out its own way.
+	// Picture, name, description, amount and weight.
 	function describe(item, n) {
-		const kind = itemKind(item);
 		return h('div', { class: 'what' },
 			h('span', { class: 'portrait chosen' }, UI.picture(text(item.name))),
 			h('h2', {}, text(item.label) || text(item.name)),
-			h('span', { class: 'kind' }, t(`kind_${kind}`)),
 			text(item.description) ? h('p', { class: 'about' }, text(item.description)) : null,
-			extras(item.metadata).map(([name, value]) => h('div', { class: 'fact' }, h('span', {}, name), h('b', { class: 'tab' }, value))),
+			extras(item.metadata).map(([name, value]) => h('div', { class: 'fact' }, h('span', {}, name), h('b', {}, value))),
 			h('div', { class: 'fact amount' },
 				h('span', { class: 'times' }, n > 1 ? `× ${UI.count(n)}` : ''),
-				h('span', { class: 'count-word' }, `${t('inventory_count')} ${UI.count(n)}`),
-				item.weight > 0 ? h('b', { class: 'tab' }, UI.weight(item.weight * n / Math.max(1, item.count))) : null));
+				item.weight > 0 ? h('b', {}, UI.weight(item.weight * n / Math.max(1, item.count))) : null));
 	}
 
 	// Item data a script put there, such as a serial number. Only plain values, and only those with a
@@ -349,7 +388,7 @@
 
 	// requests
 
-	async function request(route, body, then) {
+	async function request(route, body, then, from) {
 		if (pending || previewing) return;
 		pending = true;
 		error = '';
@@ -360,6 +399,10 @@
 		if (!layer.open) return;
 		if (answer.ok) { panel = ''; then?.(); } else error = UI.errorText(answer.error);
 		drawAll();
+		if (!answer.ok && from) Motion.flash(trays[from.side]?.slots[from.slot - 1], 'm-error');
+		const next = later;
+		later = null;
+		next?.();
 	}
 
 	function use() {
@@ -383,7 +426,7 @@
 	function move(from, to, n, follow) {
 		if (from.side === to.side && from.slot === to.slot) return;
 		request('inventoryMove', { from: from.side, fromSlot: from.slot, to: to.side, toSlot: to.slot, count: n },
-			() => { if (follow) at = { side: to.side, slot: to.slot }; });
+			() => { if (follow) at = { side: to.side, slot: to.slot }; }, from);
 	}
 
 	function freeSlot(side) {
@@ -446,8 +489,8 @@
 	// Own drag and drop on pointer events: the browser's is not reliable in a page composed over a game.
 	function onGrab(e, side, slot) {
 		const item = itemAt(side, slot);
-		if (e.button !== 0 || !item || carry || pending) return;
-		drag = { side, slot, x: e.clientX, y: e.clientY, count: e.shiftKey ? Math.ceil(item.count / 2) : item.count, live: false, over: null };
+		if (e.button !== 0 || !item || carry) return;
+		drag = { side, slot, name: item.name, x: e.clientX, y: e.clientY, count: e.shiftKey ? Math.ceil(item.count / 2) : item.count, live: false, over: null };
 	}
 
 	function dropTarget(x, y) {
@@ -464,6 +507,7 @@
 
 	function endDrag() {
 		drag?.over?.el.removeAttribute('data-over');
+		cancelAnimationFrame(drag?.frame);
 		if (drag?.live) trays[drag.side]?.slots[drag.slot - 1]?.removeAttribute('data-dragged');
 		dragLayer.replaceChildren();
 		drag = null;
@@ -504,7 +548,7 @@
 
 	window.addEventListener('pointerup', (e) => {
 		if (!drag) return;
-		const { live, side, slot, count } = drag;
+		const { live, side, slot, count, name } = drag;
 		const over = live ? dropTarget(e.clientX, e.clientY) : null;
 		endDrag();
 		if (!live) return;
@@ -513,9 +557,15 @@
 		window.addEventListener('click', swallow, { capture: true });
 		setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 0);
 		if (!over) return Motion.flash(trays[side].slots[slot - 1], 'm-error');
-		if (over.side === 'ground') drop(count, slot);
-		else if (over.slot) move({ side, slot }, over, count, true);
-		else if (over.side !== side) send(count, { side, slot });
+		const land = () => {
+			const item = itemAt(side, slot);
+			if (item?.name !== name) return;
+			const n = Math.min(count, item.count);
+			if (over.side === 'ground') drop(n, slot);
+			else if (over.slot) move({ side, slot }, over, n, true);
+			else if (over.side !== side) send(n, { side, slot });
+		};
+		if (pending) later = land; else land();
 	});
 	window.addEventListener('pointercancel', endDrag);
 
@@ -665,10 +715,14 @@
 		free = false;
 		root.removeAttribute('data-free');
 		endDrag();
+		hideTip();
+		over = null;
+		later = null;
 		carry = null;
 		panel = '';
 		error = '';
 		data = null;
+		drawnDetails = '';
 		layer.hide(() => root.replaceChildren());
 		for (const side of Object.keys(trays)) delete trays[side];
 	}
@@ -679,6 +733,7 @@
 		if (!data) return;
 		for (const side of Object.keys(trays)) drawTray(side);
 		drawMarks();
+		if (over?.classList.contains('empty')) hideTip();
 		const typing = details.contains(document.activeElement);
 		const person = document.activeElement?.dataset?.person;
 		const key = document.activeElement?.dataset?.action ?? document.activeElement?.dataset?.step;
@@ -693,13 +748,15 @@
 
 	function read(box) {
 		if (!box || typeof box !== 'object' || Array.isArray(box)) return null;
+		const items = list(box.items).map((i) => ({ ...i, slot: number(i.slot), count: number(i.count, 1), weight: number(i.weight) }));
 		return {
 			id: box.id,
 			label: text(box.label) || t('inventory_title'),
 			slots: Math.max(0, Math.min(500, Math.round(number(box.slots)))),
 			weight: number(box.weight),
 			maxWeight: number(box.maxWeight),
-			items: list(box.items).map((i) => ({ ...i, slot: number(i.slot), count: number(i.count, 1), weight: number(i.weight) })),
+			items,
+			bySlot: new Map(items.map((i) => [i.slot, i]).reverse()), // the first of two in one slot counts
 		};
 	}
 
@@ -734,30 +791,40 @@
 		root.toggleAttribute('data-free', free);
 		const fresh = !layer.open || String(data?.other?.id) !== String(other?.id) || !!data?.other !== !!other;
 		const before = chosen();
-		const dragging = drag && itemAt(drag.side, drag.slot);
 		data = { player, other, nearby: list(message.nearby), drop: message.drop === true };
 		if (!data.drop && panel === 'drop') panel = '';
+		// What is in the hand stays there whatever else changes, as long as there is any of it.
+		if (drag) {
+			const current = itemAt(drag.side, drag.slot);
+			if (current?.name !== drag.name || (fresh && drag.side === 'other')) endDrag();
+			else if (current.count < drag.count) {
+				drag.count = current.count;
+				drag.ghost?.replaceChildren(...contents(current, drag.count));
+			}
+		}
 		if (fresh) {
 			keys(false);
-			endDrag();
 			carry = null;
 			panel = '';
 			error = '';
-			at = { side: 'player', slot: Math.min(...player.items.map((i) => i.slot), player.slots) || 1 };
-			for (const side of Object.keys(trays)) delete trays[side];
-			trays.player = buildTray('player');
-			if (other) trays.other = buildTray('other');
-			details = h('aside', { class: 'details frame' });
-			root.replaceChildren(...[trays.player.el, trays.other?.el, details].filter(Boolean));
+			if (!drag) at = { side: 'player', slot: Math.min(...player.items.map((i) => i.slot), player.slots) || 1 };
+			// Another container: your own slots stay as they are.
+			trays.other?.el.remove();
+			delete trays.other;
+			if (!layer.open) {
+				trays.player = buildTray('player');
+				details = h('aside', { class: 'details frame' });
+				root.replaceChildren(trays.player.el, details, tip);
+			}
+			if (other) {
+				trays.other = buildTray('other');
+				trays.player.el.after(trays.other.el);
+			}
 		} else {
 			if (carry) {
 				const held = itemAt(carry.side, carry.slot);
 				if (!held) carry = null;
 				else carry.count = Math.min(carry.count, held.count);
-			}
-			if (drag) {
-				const current = itemAt(drag.side, drag.slot);
-				if (!current || current.name !== dragging?.name || current.count < drag.count) endDrag();
 			}
 			if (!itemAt(at.side, at.slot) || itemAt(at.side, at.slot).name !== before?.name) panel = '';
 			if (at.slot > inv(at.side).slots) at.slot = 1;
@@ -768,5 +835,5 @@
 		if (fresh) { if (layer.open) focusSlot(); else layer.show(); }
 	};
 
-	UI.onInit.push(() => { if (layer.open) { drawAll(); refitNames(); } });
+	UI.onInit.push(() => { if (layer.open) { drawAll(); drawDetails(true); refitNames(); } });
 })();

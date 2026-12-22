@@ -11,3 +11,7 @@ to use the former `/announce` spelling for company ads. Restart `leonidamp_ads` 
 
 Settings are in `config.luau`.
 [Documentation](../../../third_party/rp/docs/addons/xel_ads.md)
+
+## Changes since 0.4.2
+
+- The Ads app takes any phone of `leonidamp_phone`, not only the item `phone`.

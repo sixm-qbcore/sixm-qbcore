@@ -15,26 +15,33 @@
 <body>
 <!-- Filled in by character.js. Everything from a message goes in as text, never as markup.
      No role="dialog" here: the platform turns the player's own menu keys off while one is shown. -->
-<main id="creator" hidden>
+<main id="creator" class="ui-root" hidden>
   <div id="stage"></div>
-  <nav id="rail"></nav>
-  <section id="tray">
-    <header><h1 class="plate" id="title"></h1><span id="count"></span></header>
-    <div id="tabs" role="tablist"></div>
-    <div id="chips"></div>
-    <div id="scroll"></div>
-    <div id="extras"></div>
-  </section>
-  <aside id="sheet">
-    <header><h2 id="who"></h2><span id="sub"></span></header>
-    <ul id="chosen"></ul>
-    <div id="tools"></div>
-    <p id="note" role="alert" hidden></p>
-    <button id="done"></button>
-    <button id="leave" hidden></button>
-  </aside>
-  <div id="hints"></div>
-  <div id="wait" role="status" aria-live="polite" hidden></div>
+  <div id="dock" class="panel">
+    <header>
+      <p class="eyebrow"><span id="who" dir="auto"></span><span id="sub"></span></p>
+      <h1 class="plate" id="title"><span></span></h1>
+      <span id="price" class="chip" hidden></span>
+      <span id="count"></span>
+    </header>
+    <nav id="rail"></nav>
+    <section id="tray">
+      <div id="tabs" role="tablist"></div>
+      <div id="chips"></div>
+      <div id="scroll"></div>
+      <div id="extras"></div>
+    </section>
+    <footer id="sheet">
+      <p id="note" role="alert" hidden></p>
+      <div id="tools"></div>
+      <button id="leave" class="btn btn-ghost" hidden></button>
+      <button id="done" class="btn btn-primary"></button>
+    </footer>
+  </div>
+  <div id="view">
+    <div id="wait" role="status" aria-live="polite" hidden></div>
+    <div id="hints"></div>
+  </div>
 </main>
 </body>
 </html>

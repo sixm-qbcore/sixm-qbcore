@@ -46,6 +46,19 @@ local function authorized(p,object)
     local loan=fleet[object]
     return not loan or loan.owner==p.citizenid or (role.onDuty==true and role.name==loan.job)
 end
+-- For other resources: whether player `source` has a key for shared vehicle `object`, without the rule for jobs.
+-- True or false, then the vehicle's id and the owner this answer is about: a sale is noticed here a moment late, so
+-- compare that owner with the papers. Nil and "unknown": no papers known here and no service vehicle.
+-- Changes nothing.
+provide("hasKey",function(source,object)
+    local p=type(source)=="number" and LM.player(source)
+    if not p or type(object)~="number" then return nil end
+    local entry=registry[object]
+    if entry then return entry.owner==p.citizenid or entry.access[p.citizenid]~=nil,entry.id,entry.owner end
+    local loan=fleet[object]
+    if not loan then return nil,"unknown" end
+    return loan.owner==p.citizenid or (p.job.onDuty==true and p.job.name==loan.job)
+end)
 local function light(id,enabled)
     if type(call)=="function" then LM.core.vehicleHud(id,{engine=enabled}) end
 end

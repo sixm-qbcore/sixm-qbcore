@@ -1,7 +1,7 @@
 local cfg=Config
 local function language()return cfg.text[LM.locale(cfg.locale)] or cfg.text.en end
 local tr=LM.messages(language,cfg.text.en)
-local replies,roles,permissions,modes,pending={},{},{},{},{}
+local replies,roles,permissions,modes,pending,waiting={},{},{},{},{},{}
 local function deliver(id,data)LM.network.send(id,"chat:add",data)end
 local function system(id,k,args)deliver(id,{kind="system",text=tr(k,args)})end
 local function normalize(value)return LM.lib.trim((value:gsub("%c"," ")))end
@@ -104,6 +104,10 @@ local function suggest(id)
  end
  LM.network.send(id,"chat:suggestions",choices)
 end
+-- Their game hears of a menu that opens, not of the player's own answer to it: the chat there waits for that to show its lines.
+LM.network.listen("leonidamp:ui:result",function(id,which)
+ if type(which)=="string" and #which<=64 then LM.network.send(id,"leonidamp_chat:answered",which)end
+end)
 LM.network.listen("leonidamp_chat:hello",function(id)
  if not LM.sdk.isReady or not LM.events.cooldown(id,"hello",1)then return end
  local words={clear=tr("helpClear"),help=tr("helpHelp"),commands=tr("commands"),unknown=tr("unknown")}
@@ -113,7 +117,9 @@ end)
 LM.events.on("playerLoaded",function(p)suggest(p.source)end)
 LM.events.on("playerUpdated",function(p,field)if field=="group"then suggest(p.source)end end)
 local signature=""
+local release -- below, with story mode
 LM.lifecycle.every(3000,function()
+ if next(waiting)then release()end
  local ids={}
  for _,cmd in commands()do table.insert(ids,cmd.name)end
  table.sort(ids)
@@ -125,14 +131,42 @@ local function cancel(id)
  if pending[id] then clear_timer(pending[id])pending[id]=nil end
 end
 local function storyZone(id,zone)return zone==1 or zone==1000+id end
+-- A character in play waits under the same rules as /logout. Selection has its own zone.
+local function held(id)
+ local result=LM.core.getLeaveReason and LM.core.getLeaveReason(id)
+ -- A rolling upgrade can leave the bridge on the previous version.
+ if type(result)~="table" then
+  local direct,why=call("leonidamp_core","getLeaveReason",id)
+  -- Only a missing export means an older core. Wait through outages and retry.
+  if direct==nil and why~="leonidamp_core provides no getLeaveReason" then return true end
+  result=direct
+ end
+ if result~=nil then
+  if type(result)~="table" then return true end
+  return result.reason~="ok" and result.reason~="inactive_character"
+ end
+ -- Older cores only expose arrest and death through the SDK.
+ local p=LM.players.getPlayer(id)
+ local state=p and p.metadata
+ return state~=nil and (state.isDead or state.cuffed) and true or false
+end
+function release()
+ for id in table.clone(waiting) do
+  local p=player(id)
+  if not p or not modes[id] or p.zone~=0 then waiting[id]=nil
+  elseif not held(id)then waiting[id]=nil set_zone(id,1)end
+ end
+end
 LM.network.listen("sixm:mode",function(id,story)
  local p=player(id)
  if not p then return end
  cancel(id)
+ waiting[id]=nil
  modes[id]=story==true
  if not modes[id]then
   if storyZone(id,p.zone)then set_zone(id,0)end
- elseif p.zone==0 then set_zone(id,1)
+ elseif p.zone==0 then
+  if held(id)then waiting[id]=true else set_zone(id,1)end
  elseif p.zone==1000+id then
   pending[id]=LM.lifecycle.after(10000,function()
    pending[id]=nil
@@ -151,7 +185,7 @@ end)
 local function reset(actor)
  local id=actor.id
  cancel(id)
- modes[id],roles[id],replies[id]=nil,nil,nil
+ modes[id],roles[id],replies[id],waiting[id]=nil,nil,nil,nil
 end
 LM.lifecycle.listen("player_left",reset)
 LM.lifecycle.listen("player_joined",reset)

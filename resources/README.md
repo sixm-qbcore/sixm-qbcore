@@ -1,14 +1,14 @@
 # LeonidaMP / RP resources
 
-[Server packages](https://sixm.run/en/artifacts) · [Docs](https://sixm.run/en/docs) · [Showcase](https://sixm.run/en/scripts) · [Discord](https://discord.gg/qbcore)
+[Server packages](https://sixm.run/en/artifacts) Â· [Docs](https://sixm.run/en/docs) Â· [Showcase](https://sixm.run/en/scripts) Â· [Discord](https://discord.gg/qbcore)
 
 ## Install on a test server
 
-1. Deploy the LeonidaMP RP recipe with a fresh server-data directory.
-2. Stop the server. Back up the entire data directory before replacing existing files.
-3. Copy the 39 `leonidamp_*` folders directly into `server-data/resources/`. Keep the stock `weapons` dependency enabled. Check for `resources/leonidamp_core/resource.toml`.
-4. Preserve your server.toml, licence, identities and databases. Merge custom configuration separately. Leave the template disabled.
-5. Start the server and run `resources --json` in the console. Check dependencies and join through F8 to test character selection, inventory and chat.
+1. Start a clean **build 10001** server with the LeonidaMP RP recipe. Use Launcher 1.0.12 and the matching client.
+2. For an existing city, stop the server and back up both server and server-data. Test on a private copy. Replace only the server directory first.
+3. Use the matching RP upgrade package and follow UPGRADE.md with Node.js 22.16 or later. The repository ZIP is a source reference. Copying over existing files can overwrite configuration or leave obsolete files behind.
+4. Review all .new defaults. Keep the template and developer tools disabled in production.
+5. Check resources with `resources --json`. Join through F8 and verify a returning character's balance, inventory and vehicle before reopening.
 
 ## Credits and licensing
 
@@ -19,10 +19,13 @@ You can use, edit and share these resources under their [applicable licences and
 | Resource | Purpose | Dependencies |
 | --- | --- | --- |
 | [leonidamp_ads](./leonidamp_ads) | LeonidaMP ads: small ads in the chat, and a line for companies | leonidamp_core, leonidamp_lib, leonidamp_bridge |
+| [leonidamp_arsenal](./leonidamp_arsenal) | LeonidaMP arsenal: every firearm as an item, and the rounds in them | leonidamp_core, leonidamp_lib, leonidamp_bridge |
+| [leonidamp_backpacks](./leonidamp_backpacks) | LeonidaMP backpacks: bags with room of their own, worn, set down, handed over or taken | leonidamp_core, leonidamp_lib, leonidamp_bridge |
 | [leonidamp_banking](./leonidamp_banking) | LeonidaMP banking: banks and cash machines | leonidamp_core, leonidamp_lib, leonidamp_bridge |
 | [leonidamp_bills](./leonidamp_bills) | LeonidaMP bills: written by companies, paid now or later | leonidamp_core, leonidamp_lib, leonidamp_bridge |
 | [leonidamp_bridge](./leonidamp_bridge) | LeonidaMP compatibility bridge | leonidamp_core, leonidamp_lib |
 | [leonidamp_bug](./leonidamp_bug) | LeonidaMP bugs: what testers report and the errors of every script, in one list | leonidamp_core, leonidamp_lib, leonidamp_bridge |
+| [leonidamp_carstorage](./leonidamp_carstorage) | LeonidaMP car storage: room in the rear and in the cabin that follows the papers of a vehicle | leonidamp_core, leonidamp_lib, leonidamp_bridge |
 | [leonidamp_casino](./leonidamp_casino) | LeonidaMP casino: chips, roulette, blackjack, slot machines and a wheel of fortune | leonidamp_core, leonidamp_lib, leonidamp_bridge |
 | [leonidamp_character](./leonidamp_character) | LeonidaMP character: a face, a body and clothes of one's own | leonidamp_core, leonidamp_lib, leonidamp_bridge |
 | [leonidamp_chat](./leonidamp_chat) | LeonidaMP chat: speech to those nearby, actions, whispers and commands | leonidamp_core, leonidamp_lib, leonidamp_bridge |
@@ -35,9 +38,13 @@ You can use, edit and share these resources under their [applicable licences and
 | [leonidamp_fishing](./leonidamp_fishing) | LeonidaMP fishing: catch fish, and sell them | leonidamp_core, leonidamp_lib, leonidamp_bridge |
 | [leonidamp_fuel](./leonidamp_fuel) | LeonidaMP fuel: a tank for each owned vehicle, pumps and jerrycans | leonidamp_core, leonidamp_lib, leonidamp_bridge |
 | [leonidamp_garage](./leonidamp_garage) | LeonidaMP garages: store vehicles, take them out, pay the impound | leonidamp_core, leonidamp_lib, leonidamp_bridge |
+| [leonidamp_gatekeeper](./leonidamp_gatekeeper) | LeonidaMP gatekeeper: tells staff in the log what must not run beside LeonidaMP | leonidamp_core, leonidamp_lib, leonidamp_bridge |
+| [leonidamp_greenhouse](./leonidamp_greenhouse) | LeonidaMP greenhouse: invented glowing contraband, crafting stations, peddlers and collectors | leonidamp_core, leonidamp_lib, leonidamp_bridge |
 | [leonidamp_ground](./leonidamp_ground) | LeonidaMP ground objects for dropped items | leonidamp_core, leonidamp_lib, leonidamp_bridge |
+| [leonidamp_heists](./leonidamp_heists) | LeonidaMP Heists: corner stores, pawnbrokers, jewellers and bank branches, decided on the server | leonidamp_core, leonidamp_lib, leonidamp_bridge |
 | [leonidamp_hud](./leonidamp_hud) | SixM adaptive HUD and heading for LeonidaMP | leonidamp_core, leonidamp_lib, leonidamp_bridge |
 | [leonidamp_id](./leonidamp_id) | LeonidaMP ID card: look at yours, show it to someone close | leonidamp_core, leonidamp_lib, leonidamp_bridge |
+| [leonidamp_incidents](./leonidamp_incidents) | LeonidaMP Incident board: calls for the jobs on duty, on their map, one question at a time | leonidamp_core, leonidamp_lib, leonidamp_bridge |
 | [leonidamp_jail](./leonidamp_jail) | LeonidaMP jail: sentences, served while connected | leonidamp_core, leonidamp_lib, leonidamp_bridge |
 | [leonidamp_jobcenter](./leonidamp_jobcenter) | LeonidaMP job center: take a public job, or apply to the companies people run | leonidamp_core, leonidamp_lib, leonidamp_bridge |
 | [leonidamp_jobs](./leonidamp_jobs) | LeonidaMP jobs: duty, police and ambulance work, dispatch | leonidamp_core, leonidamp_lib, leonidamp_bridge |
@@ -47,6 +54,7 @@ You can use, edit and share these resources under their [applicable licences and
 | [leonidamp_loading](./leonidamp_loading) | LeonidaMP loading screen: a logo, or a clip and a song, while joining | leonidamp_core, leonidamp_lib, leonidamp_bridge |
 | [leonidamp_mechanic](./leonidamp_mechanic) | LeonidaMP mechanics: repair and customise the vehicle in the workshop, with a quote the client accepts | leonidamp_core, leonidamp_lib, leonidamp_bridge |
 | [leonidamp_phone](./leonidamp_phone) | LeonidaMP phone: messages, contacts, location sharing and wallet | leonidamp_core, leonidamp_lib, leonidamp_bridge |
+| [leonidamp_quickmenu](./leonidamp_quickmenu) | LeonidaMP quick menu: F5 for everybody, F6 for people at work | leonidamp_core, leonidamp_lib, leonidamp_bridge |
 | [leonidamp_radio](./leonidamp_radio) | LeonidaMP radio: talk in writing with everyone on the same frequency | leonidamp_core, leonidamp_lib, leonidamp_bridge |
 | [leonidamp_repair](./leonidamp_repair) | LeonidaMP repairs: repair kits, and work for mechanics | leonidamp_core, leonidamp_lib, leonidamp_bridge |
 | [leonidamp_report](./leonidamp_report) | LeonidaMP reports: players ask the staff for help, the staff answers from a menu | leonidamp_core, leonidamp_lib, leonidamp_bridge |
@@ -57,3 +65,5 @@ You can use, edit and share these resources under their [applicable licences and
 | [leonidamp_staff](./leonidamp_staff) | LeonidaMP Staff / Home, /staff or /ssm | leonidamp_core, leonidamp_lib, leonidamp_bridge |
 | [leonidamp_taxi](./leonidamp_taxi) | LeonidaMP taxi: calls, a meter, and fares when nobody calls | leonidamp_core, leonidamp_lib, leonidamp_bridge |
 | [leonidamp_template](./leonidamp_template) | LeonidaMP template: copy this folder to start a script | leonidamp_core, leonidamp_lib, leonidamp_bridge |
+| [leonidamp_testlab](./leonidamp_testlab) | LeonidaMP Test lab: sample trials for the workbench, to copy into your own resource | leonidamp_core, leonidamp_lib, leonidamp_bridge |
+| [leonidamp_workbench](./leonidamp_workbench) | LeonidaMP Workbench: resources, errors, restarts, measurements and trials for the server's developers | leonidamp_core, leonidamp_lib, leonidamp_bridge |

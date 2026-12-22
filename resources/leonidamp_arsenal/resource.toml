@@ -1,0 +1,5 @@
+description = "LeonidaMP arsenal: every firearm as an item, and the rounds in them"
+version = "1.0.0"
+dependencies = ["leonidamp_core", "leonidamp_lib", "leonidamp_bridge"]
+server_scripts = ["leonidamp.luau", "lm_compat.luau", "config.luau", "catalogue.luau", "server.luau", "wheel.luau"]
+client_scripts = ["lm_compat.luau", "client.luau", "client_wheel.luau"]

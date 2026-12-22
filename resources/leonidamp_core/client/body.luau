@@ -787,22 +787,236 @@ LeonidaMP.on("playerUpdated", follow_cuffs)
 
 -- Weapons that left their pockets. The game refuses in a car or while they are dead, so
 -- it is asked again for a while; the server doesn't let such a weapon hurt anyone.
-net.on("leonidamp:body:disarm", function(hashes)
+-- `after`: seconds to leave it alone first. One taken in the hand again meanwhile stays.
+local armed = {} -- weapon as a number -> {id, hash, seen, have, away}: to throw, and not thrown yet
+local unsure = {} -- the same: ordered away before it was known whether the last one was thrown
+local taking = {} -- weapon number -> active removal request
+local watch_throws
+
+-- A fresh equip cancels a previous body's delayed removal of this weapon.
+net.on("weapons:apply", function(hash)
+	local number = type(hash) == "string" and tonumber(hash, 16)
+	if number then
+		taking[number] = nil
+	end
+end)
+
+net.on("leonidamp:body:disarm", function(hashes, after)
 	if type(weapon) ~= "table" or type(weapon.remove) ~= "function" or type(hashes) ~= "table" then
 		return
 	end
-	LeonidaMP.thread(function()
-		for _, hash in hashes do
-			for _ = 1, 20 do
-				local called, ok, why = pcall(weapon.remove, hash)
-				if not called or ok or why == "not carried" or why == "bare hands" then
-					break
-				end
-				LeonidaMP.wait(3000)
+	watch_throws() -- one that has just left the hand was thrown, not put away
+	local pending = {}
+	for _, hash in hashes do
+		local number = type(hash) == "string" and tonumber(hash, 16)
+		if number then
+			pending[number] = hash
+			taking[number] = pending
+			-- What is still to be found out isn't lost, and taking it off is part of that.
+			if armed[number] and armed[number].away then
+				unsure[number] = armed[number]
 			end
+			armed[number] = nil
+		end
+	end
+	LeonidaMP.thread(function()
+		if type(after) == "number" then
+			LeonidaMP.wait(math.clamp(after, 0, 10) * 1000)
+		end
+		-- A refused removal must not hold up the rest of the sweep.
+		for attempt = 1, 20 do
+			for number, hash in pending do
+				if taking[number] ~= pending then
+					pending[number] = nil
+					continue
+				end
+				-- Let the throw watcher resolve a last item before trying to remove it.
+				if not unsure[number] then
+					local called, ok, why = pcall(weapon.remove, hash)
+					if not called or ok or why == "not carried" or why == "bare hands" then
+						pending[number] = nil
+						taking[number] = nil
+					end
+				end
+				if attempt == 20 then
+					taking[number] = nil
+				end
+			end
+			if not next(pending) or attempt == 20 then
+				return
+			end
+			LeonidaMP.wait(3000)
 		end
 	end)
 end)
+
+-- Things to throw. The game tells nobody of a throw: it shows in what is left. The server
+-- takes the item when it hears of one, and believes nothing else from here.
+local can_watch = type(weapon) == "table" and type(weapon.current) == "function" and type(weapon.remove) == "function"
+	and type(ammo) == "table" and type(ammo.count) == "function"
+local can_cut = can_watch and type(ammo.set) == "function" -- after build 196
+local STICKY = 0x25eae03c -- left as it is: whether one that waits goes off without another in the hand isn't known
+local last_thrown = nil -- the last one told of
+local AWAY = 1.5 -- seconds out of the hand before it counts as gone: the throw itself takes a moment
+
+net.on("leonidamp:body:armed", function(hash, id)
+	local number = type(hash) == "string" and tonumber(hash, 16)
+	if not number then
+		return
+	end
+	taking[number] = nil
+	unsure[number] = nil -- another is on the body now: looking for the one before would take it
+	if can_watch and id ~= last_thrown then
+		-- Used again before it was thrown: what is left is still compared with the last look.
+		local before = armed[number]
+		if before and before.id == id then
+			before.away = nil
+		else
+			armed[number] = { id = id, hash = hash }
+		end
+	end
+end)
+
+local function thrown(number: number, arm)
+	armed[number], unsure[number], last_thrown = nil, nil, arm.id
+	net.emit("leonidamp:body:thrown", arm.id)
+end
+
+-- A PS5 answers `weapon.remove` from a list of what is carried that is up to some seconds old, and
+-- says that it took what had long been thrown. A number that no weapon has shows how old it is: it is
+-- "not ready" until a list newer than the question has come, and on a PC never. Each question has
+-- a number of its own.
+local last_question = 0
+local function question(): string
+	last_question = last_question % 0xFFFF + 1
+	return string.format("%08x", last_question)
+end
+
+-- The body they have: another one doesn't carry what this one did.
+local function body_now(): string?
+	local called, model = pcall(function() return skin.current() end)
+	return called and model or nil
+end
+
+-- One at a time: a PS5 remembers only the last thing it was asked for and hadn't.
+local function next_to_look_for(all): (number?, any)
+	local number, first = nil, nil
+	for n, arm in all do
+		if not first or arm.away.turn < first.away.turn then
+			number, first = n, arm
+		end
+	end
+	return number, first
+end
+
+-- Whether the last one, out of the hand since `away.at`, was thrown: true or false, nil while that
+-- isn't known. One that wasn't is taken off. `all`: every one that isn't known.
+local function look_for(arm, all): boolean?
+	local away = arm.away
+	local due = now() - away.at >= AWAY
+	if now() < (away.again or 0) then
+		return nil
+	end
+	if due and not away.due then
+		away.due, away.question = true, question()
+	end
+	local function ask(hash: string): (boolean, string?)
+		local asked, ok, why = pcall(weapon.remove, hash)
+		if not asked then
+			return false, "failed"
+		end
+		if why == "dead" or why == "no player" then
+			-- They get a new body, and what isn't on that one wasn't therefore thrown.
+			for _, other in all do
+				other.away.down = true
+			end
+		end
+		return ok == true, why
+	end
+	local _, why = ask(away.question)
+	if not due or why == "not ready" or why == "dead" or why == "no player" or why == "in car" or why == "not in free roam" then
+		return nil
+	end
+	-- The list is a new one, and what isn't on it is gone: "not ready" says only that here.
+	local ok
+	ok, why = ask(arm.hash)
+	if ok then
+		return false
+	elseif why == "not carried" or why == "not ready" then
+		return not away.down and arm.body == body_now()
+	end
+	-- Not now: from the beginning, after the others.
+	away.due, away.again, away.turn = nil, now() + 0.5, now()
+	return nil
+end
+
+function watch_throws()
+	if next(armed) == nil and next(unsure) == nil then
+		return
+	end
+	local called, hash = pcall(weapon.current)
+	local held = called and type(hash) == "string" and tonumber(hash, 16) or nil
+	local looking = table.clone(unsure)
+	if held then
+		for number, arm in table.clone(armed) do
+			if held == number then
+				local counted, have = pcall(ammo.count)
+				have = counted and type(have) == "number" and have or nil
+				-- The game hands out several, and one item is one throw: the others go before they can be thrown.
+				if can_cut and number ~= STICKY and have and have > 1 and have > (arm.have or 1) and (arm.cuts or 0) < 3 then
+					arm.cuts = (arm.cuts or 0) + 1
+					local called_too, _, left = pcall(ammo.set, 1, arm.hash)
+					if called_too and type(left) == "number" then
+						have, arm.have = left, left
+					end
+				end
+				if have and arm.have and have < arm.have then
+					thrown(number, arm)
+				else
+					arm.seen, arm.away, arm.have, arm.body = true, nil, have or arm.have, body_now()
+				end
+			elseif arm.seen and (arm.have or 1) <= 1 then
+				-- The last one: thrown, or put away. With more, what is left tells it when it is back in the hand.
+				arm.away = arm.away or { at = now(), turn = now(), question = question() }
+				looking[number] = arm
+			end
+		end
+	end
+	local number, arm = next_to_look_for(looking)
+	if not number then
+		return
+	end
+	local was = look_for(arm, looking)
+	if was then
+		thrown(number, arm)
+	elseif was == false then
+		if armed[number] == arm then
+			armed[number] = nil
+			net.emit("leonidamp:body:stowed", arm.id)
+		else
+			unsure[number] = nil
+		end
+	end
+end
+
+-- Before the server puts another one in the hand. The time it left the hand tells one question from the next.
+net.on("leonidamp:body:check", function(id)
+	watch_throws()
+	local since = nil
+	for _, list in { armed, unsure } do
+		for _, arm in list do
+			if arm.id == id and arm.away then
+				since = arm.away.at
+			end
+		end
+	end
+	net.emit("leonidamp:body:checked", id, since ~= nil, since)
+end)
+if can_watch then
+	set_interval(100, function()
+		watch_throws()
+	end)
+end
 
 net.on("leonidamp:body:clearStreet", function(at, radius, id)
 	local count = 0

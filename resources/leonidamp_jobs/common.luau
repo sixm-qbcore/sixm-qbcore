@@ -47,6 +47,12 @@ function Jobs.where(a,b)
  local direction=Jobs.name("directions",1+math.floor(math.deg(angle)/45+.5)%8)
  return Jobs.say("whereKnown",{direction=direction,distance=d<100 and math.floor(d) or math.floor(d/10)*10})
 end
+-- Any phone: leonidamp_phone knows them all. Without it, the plain one counts.
+function Jobs.hasPhone(p)
+ if p:hasItem("phone")then return true end
+ local ok,any=pcall(call,"leonidamp_phone","hasPhone",p.source)
+ return ok and any==true
+end
 function Jobs.command(key,help,fn,args)
  LM.events.registerCommand(key,{playersOnly=true,help=function()return Jobs.say(help)end,args=args or {{name="player",type="player"}}},function(ctx,params)
   return fn(ctx.player,params.player,params)

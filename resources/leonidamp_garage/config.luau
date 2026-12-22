@@ -9,7 +9,7 @@ Config = {
 	-- fetches it for this price, if nobody sits in it. nil: it doesn't.
 	towFee = 750,
 	pause = 3, -- seconds between two vehicles brought out by the same player
-	spotRoom = 3.5, -- metres: someone this close to where a vehicle appears makes that spot taken
+	spotRoom = 3.5, -- metres: someone, or a vehicle, this close to where a vehicle appears makes that spot taken
 }
 
 -- What players read. {words in braces} are filled in: keep them as they are.
@@ -51,6 +51,7 @@ Config.text = {
 		leaveIt = "Leave it at: {garage}",
 		walkedAway = "You went too far away.",
 		slowDown = "One moment.",
+		unable = "You can't do that in your state.",
 		impoundReason = "Impound: {label}",
 		refundReason = "Impound refund: {label}",
 		-- Why the core said no.
@@ -110,6 +111,7 @@ Config.text = {
 		leaveIt = "Le laisser ici : {garage}",
 		walkedAway = "Vous êtes allé trop loin.",
 		slowDown = "Un instant.",
+		unable = "Vous ne pouvez pas faire ça dans votre état.",
 		impoundReason = "Fourrière : {label}",
 		refundReason = "Remboursement fourrière : {label}",
 		reasons = {

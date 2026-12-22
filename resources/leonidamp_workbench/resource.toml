@@ -1,0 +1,6 @@
+description = "LeonidaMP Workbench: resources, errors, restarts, measurements and trials for the server's developers"
+version = "1.0.0"
+dependencies = ["leonidamp_core", "leonidamp_lib", "leonidamp_bridge"]
+server_scripts = ["leonidamp.luau", "lm_compat.luau", "config.luau", "catalog.luau", "redact.luau", "server.luau", "menu.luau"]
+# A tool for who makes the server, not for a server full of players. `start leonidamp_workbench` in the server's window.
+autostart = false

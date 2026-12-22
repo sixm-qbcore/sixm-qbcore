@@ -355,13 +355,14 @@ play = function(source: number, s, citizenid: string, resumed: boolean?)
 	local id = s.spawnId
 	if resumed then
 		share(source, s, id)
-	else
-		set_timeout(60000, function()
-			if Core.sessions[source] == s then
-				share(source, s, id) -- their game never said: not left in there for good
-			end
-		end)
 	end
+	-- Never fake placement or a saved position. A late spawn reply still settles the body.
+	set_timeout(60000, function()
+		if alive(source, s) and s.character and s.spawnId == id and not s.settled then
+			share(source, s, id)
+			Core.weapons.restore(source, s)
+		end
+	end)
 	Core.places.sendTo(source)
 	net.emit(source, "leonidamp:client:spawn", {
 		id = s.spawnId,
@@ -615,6 +616,9 @@ end
 
 -- When a player last gave or took a hit, for /logout. Called for every hit: quick.
 on("impact", function(from, hit)
+	if Core.weapons.restrainedHit(from, hit) then
+		return
+	end
 	local s = Core.sessions[from]
 	if s then
 		s.foughtAt = now()
@@ -631,6 +635,26 @@ end)
 function Sessions.fightLeft(s): number
 	local wait = math.max(0, tonumber(Config.characters.fightSeconds) or 0)
 	return s.foughtAt and math.max(0, math.ceil(s.foughtAt + wait - now())) or 0
+end
+
+-- The same read-only decision for /logout and server add-ons. Recheck after a wait.
+function Sessions.leaveReason(source)
+	local s = type(source) == "number" and Core.sessions[source]
+	local c = s and s.character
+	if not c then
+		return "inactive_character", 0
+	end
+	if c.metadata.isDead then
+		return "error.is_down", 0
+	elseif c.metadata.cuffed then
+		return "error.cuffed", 0
+	end
+	local p = player(source)
+	if p and type(p.car) == "table" then
+		return "error.not_in_car", 0
+	end
+	local seconds = Sessions.fightLeft(s)
+	return if seconds > 0 then "logout.fight" else "ok", seconds
 end
 
 on("player_joined", function(p)

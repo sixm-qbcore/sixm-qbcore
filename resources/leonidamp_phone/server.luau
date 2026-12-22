@@ -46,9 +46,30 @@ LM.events.thread(function()
   LM.events.wait(3600000)
  until false
 end)
+-- Any of these is a phone. Same number, contacts and messages in each: those belong to the character.
+-- Build 196 has no way to change the phone in the hand, so there they all look alike.
+local models={
+ leonida_phone_tide={label="Tide S",weight=165,description="Small, pale blue, light on battery."},
+ leonida_phone_palmetto={label="Palmetto 2",weight=185,description="Green back with a leaf pressed into it."},
+ leonida_phone_mangrove={label="Mangrove Tough",weight=260,description="Thick rubber edges. Has been in the swamp."},
+ leonida_phone_neon={label="Neon Strip",weight=190,description="Its frame glows pink when it rings."},
+ leonida_phone_marlin={label="Marlin Max",weight=225,description="The big one, in brushed steel."},
+}
+local function carries(p)
+ if p:hasItem("phone")then return true end
+ for id in models do if p:hasItem(id)then return true end end
+ return false
+end
+-- For other resources: whether this player has any phone on them.
+if type(provide)=="function" then
+ provide("hasPhone",function(source)
+  local p=type(source)=="number" and LM.players.getPlayer(source)
+  return p and carries(p) or false
+ end)
+end
 local function present(p)return p and p.source and LM.players.getPlayer(p.source)==p end
 local function unlocked(p)
- return present(p) and p:hasItem("phone") and not (p:getMeta("isDead") or p:getMeta("cuffed"))
+ return present(p) and carries(p) and not (p:getMeta("isDead") or p:getMeta("cuffed"))
 end
 local function reject(p,msg)
  if present(p) then p:notify(msg or "Phone storage unavailable.","error")end
@@ -523,7 +544,27 @@ function apps.ads(p)
  if type(price)~="number" then return unavailable(p,"Ads")end
  return menu(p,"Ads","City classifieds",{row("Browse ads","ads","paper"),row("Post an ad","post","send","Review before publishing",LM.currency(price))})
 end
+-- How many calls wait for somebody on duty (leonidamp_incidents).
+local function openCalls(p)
+ local job=p.job
+ if not job.onDuty then return 0 end
+ local ok,list=pcall(call,"leonidamp_incidents","active")
+ if not ok or type(list)~="table"then return 0 end
+ local n=0
+ for _,one in list do
+  if type(one)=="table" and type(one.jobs)=="table" and (table.find(one.jobs,job.type) or table.find(one.jobs,job.name))then n+=1 end
+ end
+ return n
+end
 function apps.dispatch(p)
+ local waiting=openCalls(p)
+ if waiting>0 then
+  local choice,_,back=view(p,"Dispatch",waiting.." open",{
+   row("Open calls","board","alert","Who is going, respond, or just the route",tostring(waiting)),
+   row("Ask for help","ask","send","Share your location with police and medics")})
+  if not choice or not unlocked(p)then return back end
+  if choice=="board"then pcall(call,"leonidamp_incidents","open",p.source)return end
+ end
  local body=inputText(p,"Dispatch","In-game police or medical assistance",150)
  if body and p:confirm("Phone / Dispatch","Share your location and send this request?") and unlocked(p)then
   emit("leonidamp:phone:dispatch",p.source,p.citizenid,body)
@@ -589,6 +630,10 @@ local function open(p,shortcut)
  if unlocked(p)then home(p)end
 end
 LM.registry.registerUsableItem("phone",function(p) open(p) end)
+for id,def in models do
+ LM.registry.registerItem(id,{label=def.label,weight=def.weight,description=def.description,stack=false})
+ LM.registry.registerUsableItem(id,function(p) open(p) end)
+end
 local shortcuts={tweets="tweets",groups="groups",camera="camera",gallery="gallery",bank="bank",garage="garage",jobs="jobs",dispatch="dispatch",ads="ads",contacts=3,messages=2}
 LM.events.registerCommand("phone",{playersOnly=true,help="Open your phone",
  args={{name="app",type="string",optional=true}}},function(ctx,args)

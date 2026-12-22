@@ -1,0 +1,96 @@
+/* The player arranges their own screen: a frame on every piece, and the sheet with its choices. */
+#edit{position:fixed;inset:0;z-index:110;animation:fade var(--dur-2) var(--ease-out)}
+/* The view goes back a little, and the pieces don't: their colours are being chosen. */
+:root[data-edit] body::before{content:"";position:fixed;inset:0;background:rgb(11 11 12/.4)}
+:root[data-edit="map"] body::before{content:none}
+:root[data-edit="hud"] :is(#hud,#prompt,#news){visibility:visible!important}
+:root[data-edit] :is(#hud,#prompt,#news,#notes,#inventory){z-index:1}
+
+.frame-of{position:fixed;cursor:move;background:transparent;outline:1px solid rgb(255 255 255/.6);outline-offset:.25rem;touch-action:none}
+#edit .frame-of:active{transform:none}
+.frame-of:hover{background:rgb(255 255 255/.08)}
+html:not(#_) .frame-of[data-cur]{outline:3px solid var(--accent);outline-offset:.25rem}
+.frame-of .tag{position:absolute;left:-.25rem;bottom:calc(100% + .25rem);padding:.15em .45em .2em;background:var(--plate-bg);color:var(--plate-fg);font:italic 800 max(14px,1rem)/1.1 var(--font-display);white-space:nowrap}
+.frame-of[data-under] .tag{bottom:auto;top:calc(100% + .25rem)}
+.frame-of[data-cur] .tag{background:var(--accent);color:var(--on-accent,var(--white))}
+.frame-of .corner{position:absolute;right:-.75rem;bottom:-.75rem;width:1.25rem;height:1.25rem;background:var(--white);border:3px solid var(--accent);cursor:nwse-resize;opacity:0;transition:opacity var(--dur-1)}
+.frame-of:is(:hover,[data-cur]) .corner{opacity:1}
+.guide{position:fixed;background:var(--accent);pointer-events:none}
+.guide[data-way="x"]{top:0;bottom:0;width:2px;translate:-50% 0}
+.guide[data-way="y"]{left:0;right:0;height:2px;translate:0 -50%}
+
+#edit .sheet{position:absolute;z-index:1;left:var(--panel-x,calc(50% - 15rem));top:var(--panel-y,min(6vh,3rem));width:min(30rem,94vw);max-height:calc(100vh - 4rem);display:flex;flex-direction:column;overflow:hidden;text-align:start}
+#edit .sheet[data-scene="map"]{width:min(32rem,94vw)}
+#edit .sheet > header{flex:none;padding:1.25rem 1.5rem 1rem;border-bottom:1px solid var(--line);cursor:move;touch-action:none}
+/* It is drawn again at every choice: its title doesn't come in anew each time. */
+#edit .plate{animation:none}
+#edit .sheet > header p{margin-top:.6rem;color:var(--muted);font-size:max(13px,.95rem);line-height:1.3}
+:root[data-input="mouse"] #edit .by-keys,:root:not([data-input="mouse"]) #edit .by-mouse{display:none}
+#edit .parts{display:flex;flex-direction:column;gap:.9rem;min-height:0;padding:1rem 1.5rem;overflow-y:auto}
+#edit .parts > *{flex:none}
+#edit .parts h2{flex:1;padding:0;background:none;color:var(--fg);font-size:max(18px,1.375rem);line-height:1.1}
+#edit .which{display:flex;align-items:center;gap:.25rem;padding-top:.75rem;border-top:1px solid var(--line)}
+#edit .which .turn{width:2.25rem;height:2.25rem;background:var(--ink);border:1px solid var(--line-strong);font-size:1.375rem;line-height:1}
+#edit .which .turn:hover,#edit .stepper .turn:hover{border-color:var(--fg)}
+#edit .sheet > footer{flex:none;display:flex;gap:.5rem;padding:1rem 1.5rem 1.25rem;border-top:1px solid var(--line)}
+#edit footer .button{flex:1;min-height:max(40px,2.75rem);padding:.25rem .5rem;white-space:normal}
+#edit .pair{display:grid;grid-template-columns:1fr 1fr;gap:.9rem}
+#edit .field{min-width:0}
+#edit .field > .label{font-size:max(13px,.9rem)}
+/* One of a few: a rail with the chosen one filled, no box in a box. */
+#edit .segments{height:auto;min-height:2.5rem;gap:1px;padding:0;background:var(--line-strong);cursor:default}
+#edit .segment{min-width:0;min-height:2.5rem;padding:.125rem .375rem;background:var(--ink);color:var(--muted);font-size:max(13px,.95rem);line-height:1.1;text-align:center;cursor:pointer}
+#edit .segment:hover:not([aria-checked="true"]){background:var(--raised);color:var(--fg)}
+#edit .segment[aria-checked="true"]{background:var(--fg);color:var(--bg);box-shadow:inset 0 -3px 0 var(--accent)}
+#edit .tabs{background:none;border:0;border-bottom:1px solid var(--line-strong);min-height:0}
+#edit .tabs .segment{background:none;font-size:max(15px,1.15rem)}
+#edit .tabs .segment[aria-checked="true"]{background:none;color:var(--fg)}
+#edit .stepper{align-items:stretch;gap:1px;background:var(--line-strong);border:1px solid var(--line-strong)}
+#edit .stepper output{flex:1;display:grid;place-items:center;min-height:2.5rem;background:var(--ink);font:italic 800 max(16px,1.15rem)/1 var(--font-display)}
+#edit .stepper .turn{width:2.75rem;height:auto;min-height:2.5rem;border:0;background:var(--surface)}
+#edit .check{text-align:start;line-height:1.25;font:400 max(13px,.95rem)/1.3 var(--font-sans);text-transform:none;letter-spacing:normal}
+.swatches{display:flex;gap:3px}
+.swatch{flex:1;height:1.75rem;background:var(--swatch);border:1px solid var(--line-strong)}
+.swatch[aria-checked="true"]{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--fg)}
+
+/* The layouts, drawn small: the container, and the pockets under or beside it. */
+.layouts{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem}
+.layout{display:grid;justify-items:center;gap:.5rem;padding:.5rem;background:var(--surface);border:1px solid var(--line);text-align:center;font:italic 700 max(14px,1rem)/1.1 var(--font-display)}
+.layout:hover{background:var(--raised);border-color:var(--line-strong)}
+.layout[aria-checked="true"]{background:var(--raised);border-color:var(--fg);box-shadow:inset 0 -3px 0 var(--accent)}
+.sketch{position:relative;width:100%;aspect-ratio:16 / 9;background:var(--ink);border:1px solid var(--line-strong)}
+.sketch i{position:absolute;background:var(--fg)}
+.sketch i:first-child{opacity:.45}
+.sketch[data-sketch="stacked"] i{right:6%;width:24%}
+.sketch[data-sketch="stacked"] i:first-child{top:10%;height:28%}
+.sketch[data-sketch="stacked"] i:last-child{top:42%;height:48%}
+.sketch[data-sketch="belt"] i{left:26%;width:48%}
+.sketch[data-sketch="belt"] i:first-child{top:44%;height:19%}
+.sketch[data-sketch="belt"] i:last-child{top:67%;height:25%}
+.sketch[data-sketch="sides"] i{top:14%;height:70%;width:30%}
+.sketch[data-sketch="sides"] i:first-child{right:5%}
+.sketch[data-sketch="sides"] i:last-child{left:5%}
+
+/* The blips of the map: their pictures are white, and take the colour they have on the map. The map itself stays clear. */
+.blip-group{display:grid}
+.blip-group + .blip-group{margin-top:.75rem}
+.blip-head{display:flex;align-items:baseline;gap:1rem;padding-bottom:.4rem}
+#edit .text-button{color:var(--muted);font:italic 700 max(13px,.95rem)/1 var(--font-display)}
+#edit .text-button:hover{color:var(--fg)}
+#edit .blip{display:block;width:2.25rem;height:2.25rem;flex:none;background:var(--tint) url(../blips.webp) no-repeat;background-blend-mode:multiply;mask:url(../blips.webp) no-repeat}
+#edit .blip[data-black]{filter:invert(1)}
+#edit .blip[data-point]{width:1rem;height:1rem;margin:.625rem;border:1px solid var(--dim);border-radius:50%;background:var(--tint);mask:none}
+.blip-row{display:grid;grid-template-columns:auto 1fr 14.5rem;align-items:center;gap:.75rem;padding:.3rem 0;border-top:1px solid var(--line)}
+:is(.blip-row,.blip-tile) .name{min-width:0;font:600 max(14px,1rem)/1.2 var(--font-sans);text-transform:none;letter-spacing:normal;overflow-wrap:anywhere}
+:is(.blip-row,.blip-tile) .many{margin-inline-start:.4em;color:var(--muted);font-weight:400}
+:is(.blip-row,.blip-tile)[data-state="off"] .blip{opacity:.4}
+:is(.blip-row,.blip-tile)[data-state="off"] .name{color:var(--muted)}
+.blip-tiles{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line)}
+.blip-tile{display:flex;align-items:center;gap:.5rem;min-height:3rem;padding:.25rem .75rem .25rem .375rem;background:var(--surface);color:var(--fg);text-align:start;cursor:pointer}
+.blip-tile:hover{background:var(--raised)}
+.blip-tile .name{flex:1}
+.blip-tile .knob{flex:none;position:relative;width:2.25rem;height:1.25rem;background:var(--ink);border:1px solid var(--dim)}
+.blip-tile .knob::after{content:"";position:absolute;top:2px;left:2px;width:calc(1.25rem - 6px);height:calc(1.25rem - 6px);background:var(--muted);transition:transform var(--dur-1) var(--ease-out)}
+.blip-tile[aria-checked="true"] .knob{background:var(--accent);border-color:var(--accent)}
+.blip-tile[aria-checked="true"] .knob::after{transform:translateX(1rem);background:var(--on-accent,var(--white))}
+#edit .blip-help{margin-top:.6rem;color:var(--muted);font-size:max(13px,.95rem);line-height:1.3}

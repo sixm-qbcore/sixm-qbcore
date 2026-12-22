@@ -1,6 +1,7 @@
 // leonidamp_loading's page: the logo, the clip, the song and their controls. client.luau says when to open,
 // when the game is ready and when to stop; this page says when the player goes in, and what
-// they chose (volume, mute, keep watching) so that it is theirs next time.
+// they chose (volume, mute, keep watching) so that it is theirs next time. The steps are what
+// client.luau has seen happen; nothing here counts by itself.
 (() => {
   const $ = id => document.getElementById(id);
   const screen = $('screen'), clip = $('clip'), logo = $('logo'), song = new Audio();
@@ -24,6 +25,7 @@
   let volume = 0.5, countdown = 0, arrive = 0, alone = 1500, left = 0, timer = null, saving = null;
   let path = null; // of the song's sound, where the game allows one: { low, gain }
   let enterTimer, finishTimer, landingTimer, driftFrame, hurryFrame;
+  let step = 0, late = false, tips = [], tip = 0, tipTimer = null;
   let waves = null, waveLook = null;
   const waveColours = ['#741331', '#ac163a', '#e3173e', '#ffffff'];
   const colour = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
@@ -58,6 +60,7 @@
     screen.classList.toggle('bare', bare());
     $('enter').textContent = t('enter');
     $('hint').textContent = t('sound');
+    drawSteps();
     $('play').innerHTML = paused ? ICONS.play : ICONS.pause;
     $('play').title = $('play').ariaLabel = paused ? t('play') : t('pause');
     $('mute').innerHTML = muted || volume === 0 ? ICONS.muted : ICONS.sound;
@@ -70,13 +73,53 @@
     $('keep').innerHTML = ICONS.loop;
     $('keep').title = $('keep').ariaLabel = t('keep');
     $('keep').setAttribute('aria-pressed', String(keep));
-    $('corner').hidden = !ready && !line; // the logo says it loads
-    $('status').textContent = ready ? t('ready') : t('loading');
+    // The steps say it loads. With nothing to watch or hear the screen goes by itself: no "Ready", no Enter.
+    // Only when the game still isn't ready after `most` the way in shows there too, and it says why.
+    $('corner').hidden = ready ? bare() && !late : !line;
+    $('status').textContent = t(late ? 'late' : ready ? 'ready' : 'loading');
     screen.classList.toggle('ready', ready);
+    screen.classList.toggle('late', late);
     $('count').textContent = ready && !keep && timer ? left : '';
-    $('enter').hidden = !ready;
+    $('enter').hidden = !ready || bare() && !late;
     $('hint').hidden = !blocked || paused || muted;
     updateWaves();
+  }
+
+  const STEPS = ['stepCore', 'stepServer', 'stepCharacters'];
+  // `step`: the one being waited for, from 1; past the last, all are done.
+  function drawSteps() {
+    const list = $('steps');
+    list.hidden = !step || !STEPS.every(key => words[key]);
+    if (list.hidden) return;
+    if (!list.children.length) {
+      STEPS.forEach((_, i) => {
+        const item = document.createElement('li'), number = document.createElement('b');
+        number.textContent = i + 1;
+        item.append(document.createElement('i'), number, document.createElement('bdi'));
+        list.append(item);
+      });
+    }
+    STEPS.forEach((key, i) => {
+      const item = list.children[i];
+      item.lastChild.textContent = t(key);
+      item.toggleAttribute('data-done', i + 1 < step);
+      item.toggleAttribute('data-now', i + 1 === step);
+    });
+  }
+
+  // The owner's tips, one after the other while it loads.
+  function drawTip(next) {
+    if (next) tip += 1;
+    $('tip').hidden = !tips.length;
+    $('tipLabel').textContent = t('tip');
+    $('tipText').textContent = tips.length ? tips[tip % tips.length] : '';
+    if (next) Motion.flash($('tipText'), 'm-swap');
+  }
+  function name(value) {
+    const own = typeof value === 'string' && value.trim().slice(0, 60) || 'LeonidaMP';
+    $('name').textContent = own;
+    $('wordmark').classList.toggle('long', own.length > 28);
+    $('brand').hidden = own.toLowerCase() === 'leonidamp';
   }
 
   function updateWaves() {
@@ -94,6 +137,15 @@
   }
 
   let line = false;
+  // How bright a colour is to the eye, 0 to 1.
+  function light(rgb) {
+    const [r, g, b] = rgb.map(channel => {
+      const c = channel / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+  const channels = value => [1, 3, 5].map(i => parseInt(value.slice(i, i + 2), 16));
   function accent(value) {
     if (value === false) {
       screen.style.removeProperty('--accent');
@@ -102,15 +154,9 @@
       return;
     }
     if (!colour(value)) return;
-    const rgb = [1, 3, 5].map(i => parseInt(value.slice(i, i + 2), 16));
-    const [r, g, b] = rgb.map(channel => {
-      const c = channel / 255;
-      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    });
-    // Choose the higher contrast foreground from black and white.
-    const light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const rgb = channels(value);
     screen.style.setProperty('--accent', value);
-    screen.style.setProperty('--on-accent', light > 0.179 ? '#000' : '#fff');
+    screen.style.setProperty('--on-accent', light(rgb) > 0.179 ? '#000' : '#fff');
     const tint = strength => 'rgb(' + rgb.map(c => Math.round(c * strength)).join(',') + ')';
     waveColours.splice(0, 3, tint(0.5), tint(0.75), value);
   }
@@ -119,6 +165,8 @@
     if (Array.isArray(bg) && bg.length >= 1 && bg.length <= 3 && bg.every(colour)) {
       const stops = bg.length === 3 ? [bg[0], bg[1] + ' 34%', bg[2]] : bg;
       screen.style.setProperty('--ground', bg.length === 1 ? bg[0] : 'radial-gradient(circle at 50% 46%,' + stops.join(',') + ')');
+      // The words read on the owner's own ground, whatever the player's system says.
+      screen.dataset.theme = bg.reduce((sum, c) => sum + light(channels(c)), 0) / bg.length > 0.179 ? 'light' : 'dark';
     }
     line = look.loadingLine === true;
     screen.classList.toggle('no-buttons', !look.buttons);
@@ -183,6 +231,13 @@
 
   // ---------------------------------------------------------------- ready, and going in
 
+  // Nothing to stay for: in by itself. Also when the clip or the song turns out not to play.
+  function settle() {
+    if (!ready || late || !bare() || leaving || gone || enterTimer) return;
+    stopCountdown();
+    enterTimer = setTimeout(leave, alone);
+  }
+
   function stopCountdown() {
     clearInterval(timer);
     timer = null;
@@ -243,6 +298,8 @@
   // graph even when a resource stop interrupts the transition.
   function stop() {
     screen.hidden = true;
+    screen.classList.remove('is-open');
+    clearInterval(tipTimer);
     if (gone) return;
     gone = true;
     updateWaves();
@@ -325,7 +382,6 @@
         if (file(m.logo)) {
           waveLook = m.waves === false ? null : (m.look || {});
           logo.hidden = false;
-          $('wordmark').hidden = true;
           logo.src = file(m.logo);
           $('cover').hidden = false;
         }
@@ -339,25 +395,49 @@
           song.src = file(m.music);
           song.loop = true;
           song.preload = 'auto';
+          if (waveLook) {
+            // Only a song needs them, so nobody else waits for the file.
+            const script = document.createElement('script');
+            script.src = 'waves.js';
+            script.onload = updateWaves;
+            document.head.append(script);
+          }
           route();
           sing();
         } else {
           screen.classList.add('no-music');
         }
       }
-      screen.hidden = false;
+      name(m.name);
+      step = Number(m.step) || 0;
+      tips = Array.isArray(m.tips) ? m.tips.filter(x => typeof x === 'string' && x) : [];
+      drawTip();
+      clearInterval(tipTimer);
+      if (tips.length > 1) tipTimer = setInterval(() => { if (!document.hidden) drawTip(true); }, 9000);
+      draw();
+      if (screen.hidden) { screen.hidden = false; Motion.open(); }
       post('hello');
+    },
+    // Something was done: the next is waited for. All of it after all, though it was late: in as usual.
+    step(m) {
+      step = Number(m.at) || 0;
+      if (step > STEPS.length) late = false;
+      settle();
       draw();
     },
-    ready() {
+    // `late`: the game isn't, but they waited long enough to choose for themselves.
+    ready(m) {
       if (ready) return;
       ready = true;
-      if (bare()) enterTimer = setTimeout(leave, alone); // nothing to stay for
+      late = m.late === true;
+      if (bare()) settle();
       else if (!keep) startCountdown();
       draw();
     },
     words(m) {
       if (m.words && typeof m.words === 'object') words = m.words;
+      if (Array.isArray(m.tips)) tips = m.tips;
+      drawTip();
       draw();
     },
     // motion.js has applied the current theme and motion preference.
@@ -371,20 +451,36 @@
     },
     // client.luau asks if this page is still there: told nothing, it lets the player go. One that
     // never got as far as showing isn't there.
-    alive() { if (!screen.hidden) post('alive'); },
+    alive() { if (!screen.hidden && !gone) post('alive'); },
     stop,
+    // After `stop`: what never came, over the world, until client.luau takes it away.
+    failed(m) {
+      if (!gone) return;
+      if (m.words && typeof m.words === 'object') words = m.words;
+      step = Number(m.step) || 0;
+      name(m.name);
+      $('brand').lastChild.data = $('name').textContent;
+      $('brand').hidden = false;
+      $('name').textContent = t('failed');
+      drawSteps();
+      delete screen.dataset.theme;
+      screen.classList.remove('leaving', 'cinema', 'hurry');
+      screen.classList.add('failed');
+      screen.hidden = false;
+      Motion.open();
+    },
   };
 
   // ---------------------------------------------------------------- the player's hands
 
-  logo.addEventListener('error', () => { logo.hidden = true; $('wordmark').hidden = false; updateWaves(); });
-  logo.addEventListener('load', updateWaves);
+  logo.addEventListener('error', () => { logo.hidden = true; updateWaves(); });
+  logo.addEventListener('load', () => { logo.classList.add('in'); updateWaves(); });
   song.addEventListener('playing', updateWaves);
   document.addEventListener('visibilitychange', updateWaves);
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', updateWaves);
   clip.addEventListener('playing', () => screen.classList.add('playing'));
-  clip.addEventListener('error', () => { screen.classList.add('no-video'); draw(); });
-  song.addEventListener('error', () => { screen.classList.add('no-music'); blocked = false; draw(); });
+  clip.addEventListener('error', () => { screen.classList.add('no-video'); settle(); draw(); });
+  song.addEventListener('error', () => { screen.classList.add('no-music'); blocked = false; settle(); draw(); });
 
   $('play').addEventListener('click', () => setPaused(!paused));
   $('mute').addEventListener('click', () => setMuted(!muted));
@@ -414,19 +510,24 @@
 
   // Last: a page that broke on the way here hears nothing, answers nothing, and is let go.
   window.addEventListener('message', ({ data }) => {
-    if (!gone && data && typeof data.action === 'string' && Object.hasOwn(on, data.action)) on[data.action](data);
+    if (data && (!gone || data.action === 'failed' || data.action === 'stop') && typeof data.action === 'string' && Object.hasOwn(on, data.action)) on[data.action](data);
   });
   window.addEventListener('pagehide', stop, { once: true });
 
+  // The faces of the first picture, before it is asked for: no text that changes its shape.
+  for (const face of ['italic 800', 'italic 700', '400', '600']) document.fonts.load(`${face} 1em ${face[0] === 'i' ? '"Barlow Condensed"' : 'Barlow'}`).catch(() => {});
   post('hello');
 
   // index.html?demo shows it in a browser, the game ready after six seconds.
   if (/[?&]demo\b/.test(location.search)) {
     on.open({
       words: { loading: 'Loading', ready: 'Ready', enter: 'Enter', keep: 'Keep watching, in a loop', play: 'Play', pause: 'Pause',
-        mute: 'Mute', unmute: 'Sound on', volume: 'Volume', sound: 'Click for sound' },
+        mute: 'Mute', unmute: 'Sound on', volume: 'Volume', sound: 'Click for sound', tip: 'Tip',
+        stepCore: 'Starting the city', stepServer: 'Asking the server', stepCharacters: 'Fetching your characters' },
+      name: 'My server', step: 1, tips: ['A tip from config.luau.', 'And the next one.'],
       logo: 'ui/leonidamp.webp', video: 'media/clip.webm', music: 'media/song.ogg', volume: 0.5, countdown: 0, arrive: 5000, dim: 0.2,
     });
-    setTimeout(() => on.ready(), 6000);
+    for (const at of [2, 3, 4]) setTimeout(() => on.step({ at }), at * 1400);
+    setTimeout(() => on.ready({}), 6000);
   }
 })();

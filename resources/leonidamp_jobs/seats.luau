@@ -34,6 +34,14 @@ local function nearest(p)
  local actor=player(p.source)
  local choice=vehicle(p)
  if choice or not actor or not actor.pos then return choice end
+ -- Those nobody has sat in since this resource started. One with somebody in it is seen every second above.
+ if type(objects)=="function" then
+  for _,o in objects()do
+   if o.kind=="vehicle" and o.pos and not o.driving and (tonumber(o.riders) or 0)==0 and not known[o.id]then
+    known[o.id]={zone=o.zone,pos=o.pos,moving=false}
+   end
+  end
+ end
  local radius=cfg.reach
  for id,v in known do
   if v.zone~=actor.zone or missing(id)then continue end
@@ -108,11 +116,13 @@ local function assist(p,t,enter)
    if not check()then return end
   end
   if not Jobs.progress(p,t,enter and "puttingIn" or "takingOut",cfg.ms) or not check()then return end
+  if Jobs.letGo then Jobs.letGo(t)end
   if not (consent or t.metadata.isDead or t.metadata.cuffed)then return warn("seatRefused")end
   local ok,err=move(p,t,object)
   if ok then
    p:notify(tr(enter and "putIn" or "takenOut",info),"success")
    t:notify(tr(enter and "youPutIn" or "youTakenOut",{name=p.fullname}))
+   if not enter and not vehicle(p) and not t.metadata.isDead then LM.network.send(t.source,"leonidamp_jobs:beside",p.source)end
   elseif Jobs.here(t)then
    local reasons={full="seatFull",missing="seatMissing"}
    p:notify(tr(reasons[err] or "seatFailed",info),"error")

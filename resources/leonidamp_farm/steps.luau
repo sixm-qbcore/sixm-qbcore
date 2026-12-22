@@ -2,7 +2,7 @@ Kinds={}
 KindOrder={"go","do","gather","turn","load","unload","deliver","sell"}
 local K=Kinds
 local function fields(extra,manual)
-    local names=string.split("label spots map pick count level xp pay perKm marker markerColour markerSize"," ")
+    local names=string.split("label spots map pick count level xp pay perKm marker markerColour markerSize by"," ")
     if manual then
         for _,k in {"prompt","seconds","gesture","prop","tool","wear"} do table.insert(names,k) end
     end
@@ -18,7 +18,7 @@ function Listed(items)
     return table.concat(names,", ")
 end
 local function simple() return {} end
-K.go={fields=fields({"radius"}),auto=true,act=simple}
+K.go={fields=fields({"radius"}),defaults={by="both"},auto=true,act=simple}
 K["do"]={fields=fields(nil,true),act=simple}
 K.gather={fields=fields({"items","draw","stock","back"},true),defaults={pick="free"}}
 function K.gather.missing(s)

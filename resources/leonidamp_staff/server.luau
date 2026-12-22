@@ -515,8 +515,10 @@ for _,cmd in ipairs(Config.commands or {"ssm","staff"}) do
     end,{help="Open LeonidaMP Staff, the staff panel"})
 end
 listen("key",function(id) open(id) end,4,4000)
-listen("noclipped",function(id,on)
-    if can(id,"tools.noclip") then log(id,on==true and "turned noclip on (/noclip)" or "turned noclip off (/noclip)") end
+listen("noclipped",function(id,on,why)
+    if not can(id,"tools.noclip") then return end
+    if on~=true and why=="stuck" then log(id,"had noclip turned off: it was stuck")
+    else log(id,on==true and "turned noclip on (/noclip)" or "turned noclip off (/noclip)") end
 end,10)
 
 local accounts={cash="Cash",bank="Bank",dirty="Marked bills"}
@@ -565,7 +567,7 @@ route("players.detail","players.view",function(id,a)
     if perms["players.identifiers"] then row.ids=keys(p) end
     if perms["rp.view"] and x and not x.standalone then row.rp=profile(x) end
     for code,button in extras do
-        if perms[button.perm] then table.insert(row.extra,{key=code,label=button.label,icon=button.icon}) end
+        if perms[button.perm] and (not button.needs or running(button.needs)) then table.insert(row.extra,{key=code,label=button.label,icon=button.icon}) end
     end
     table.sort(row.extra,function(a,b) return a.label<b.label end)
     return data(row)
@@ -596,11 +598,49 @@ route("players.extra","panel",function(id,a)
     if not button or not can(id,button.perm) then return false,"That button is gone." end
     local n=tonumber(a.target)
     if not session(n) then return false,gone end
+    if button.run then
+        if not running(button.needs) then return false,"That button is gone." end
+        if not higher(id,n) then return false,"They are your rank or above." end
+        return button.run(id,n)
+    end
     local ok,result,msg=pcall(call,button.res,"lmstaffAction",id,button.id,n)
     if not ok or result==nil then return false,button.res.." didn't answer ("..tostring(msg or result)..")." end
     log(id,button.label:lower(),label(n))
     return result==true,msg
 end)
+-- Our own buttons for what other LeonidaMP resources do. They show and work only while that resource runs (`needs`).
+-- Those resources take our word for it that the one who asks may, so the permission is checked above, on each press.
+local function action(id,def)
+    def.res,def.id="leonidamp_staff",id
+    extras["leonidamp_staff:"..id]=def
+end
+local why={nothing="They wear no bag.",away="They left.",unable="Not now: you are down or tied up.",soon="One moment.",
+    notAllowed="You don't have access to that.",no_heist="They are in no heist."}
+local function refused(ok,reason) return false,ok and why[reason] or "Couldn't ("..tostring(reason)..")." end
+action("bag",{label="Look into their bag",icon="fa-box",perm="rp.items",needs="leonidamp_backpacks",run=function(id,n)
+    local ok,done,reason=pcall(call,"leonidamp_backpacks","openWorn",id,n)
+    if not ok or done~=true then return refused(ok,if ok then reason else done) end
+    log(id,"looked into the bag of",label(n))
+    return data({close=true})
+end})
+action("heist",{label="End their heist",icon="fa-ban",perm="players.freeze",needs="leonidamp_heists",run=function(id,n)
+    local ok,done,reason=pcall(call,"leonidamp_heists","stop",n)
+    if not ok or done~=true then return refused(ok,if ok then reason else done) end
+    log(id,"ended the heist of",label(n))
+    return true,"Their heist is over."
+end})
+action("cuffs",{label="Take off handcuffs",icon="fa-unlock",perm="players.freeze",needs="leonidamp_jobs",run=function(id,n)
+    local x=X.getPlayer(n)
+    if not x then return false,noCharacter end
+    if not x.metadata.cuffed then return false,"They wear none." end
+    -- As /uncuff has it: an arrested moderator doesn't let themselves go.
+    if id==n and not x:can("command.uncuff") then return false,"You can't free yourself. Ask an admin." end
+    local ok,reason=x:setMeta("cuffed",false)
+    if not ok then return failed(reason) end
+    log(id,"took the handcuffs off",label(n))
+    notice(n,"Staff took your handcuffs off.")
+    return true,"Off."
+end})
 route("players.note","players.notes",function(id,a)
     local n=tonumber(a.target)
     local k,line=key(n),text(a.text,400)

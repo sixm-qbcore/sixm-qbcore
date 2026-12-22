@@ -17,9 +17,9 @@
 <!-- Only shows what the Luau side sends: it reads the keyboard itself, so the page takes the focus only to paste.
      Everything from a message goes in as text, never as markup. -->
 <main id="chat">
-  <div id="log" role="log" aria-live="polite"></div>
-  <div id="entry" hidden><div id="typed"><span></span><i id="caret"></i><span></span></div><span id="placeholder"></span></div>
-  <div id="suggest" hidden></div>
+  <div id="box"><div id="log" role="log" aria-live="polite"><div id="lines"></div></div></div>
+  <div id="suggest" hidden><i class="m-select" hidden></i></div>
+  <div id="entry" hidden><div id="typed"><span></span><i id="caret"></i><span></span></div><span id="placeholder" dir="auto"></span></div>
   <textarea id="paste" tabindex="-1" aria-hidden="true" spellcheck="false" hidden></textarea>
 </main>
 </body>

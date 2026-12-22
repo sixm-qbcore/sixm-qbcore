@@ -10,30 +10,34 @@
 <link rel="stylesheet" href="loading.css">
 </head>
 <body>
-<main id="screen" hidden>
+<main id="screen" class="ui-root" hidden>
+  <div class="bands" aria-hidden="true"><i></i><i></i><i></i></div>
   <video id="clip" muted playsinline loop preload="auto"></video>
   <div class="shade"></div>
   <div id="cover" hidden>
     <canvas id="waves" aria-hidden="true" hidden></canvas>
-    <strong id="wordmark" class="plate" hidden>LeonidaMP</strong>
     <img id="logo" alt="">
   </div>
-  <button id="hint" class="hint" type="button" hidden></button>
-  <div id="corner" class="status" aria-live="polite" hidden>
-    <i class="dot" aria-hidden="true"></i>
-    <span id="status"></span>
-    <span id="count"></span>
-    <button id="enter" class="enter" type="button" hidden></button>
-  </div>
+  <section id="info">
+    <p id="brand" class="kicker m-item">LeonidaMP</p>
+    <h1 id="wordmark" class="plate"><span id="name">LeonidaMP</span></h1>
+    <ol id="steps" class="m-item"></ol>
+    <div id="corner" class="status" aria-live="polite" hidden>
+      <span id="status"></span>
+      <span id="count"></span>
+      <button id="enter" class="btn btn-primary" type="button" hidden></button>
+    </div>
+    <p id="tip" class="m-item" hidden><b id="tipLabel" class="chip"></b><span id="tipText"></span></p>
+  </section>
   <div class="controls">
-    <button id="play" class="icon" type="button"></button>
-    <button id="mute" class="icon" type="button"></button>
+    <button id="hint" class="btn btn-ghost" type="button" hidden></button>
+    <button id="play" class="btn btn-ghost icon" type="button"></button>
+    <button id="mute" class="btn btn-ghost icon" type="button"></button>
     <input id="volume" type="range" min="0" max="100" step="1">
-    <button id="keep" class="icon" type="button" aria-pressed="false"></button>
+    <button id="keep" class="btn btn-ghost icon" type="button" aria-pressed="false"></button>
   </div>
 </main>
 <script defer src="js/motion.js"></script>
-<script defer src="waves.js"></script>
 <script defer src="loading.js"></script>
 </body>
 </html>

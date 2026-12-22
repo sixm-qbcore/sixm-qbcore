@@ -5,7 +5,7 @@ Config = {
 
 	commands = { "staff", "ssm" },
 
-	theme = "crimson", -- the panel's look until a staff member picks one: "crimson", "command" or "mono"
+	theme = "crimson", -- the panel's look until a staff member picks one: "crimson", "command", "mono" or "auto"
 	maxPlayers = 32, -- shown on the Overview only (server.toml max_players)
 
 	warnings = { limit = 3, days = 7 }, -- this many warnings in this many days kicks them

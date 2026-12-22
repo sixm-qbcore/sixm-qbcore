@@ -73,6 +73,8 @@
   function apply() {
     const root = document.documentElement;
     root.dataset.layout = mine.layout ?? server.layout;
+    // With a piece of the HUD where the player put it, the others don't make room for a menu (css/drive.css).
+    root.toggleAttribute('data-moved', of('hud').some((id) => mine.at[id]));
     const rules = [];
     const rule = (at, body) => rules.push(`:root:root:root:root ${at} { ${body} }`);
     for (const [id, { at }] of Object.entries(PIECES)) {

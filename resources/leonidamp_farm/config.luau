@@ -6,7 +6,9 @@ Config = {
 	vehicleReach = 12, -- metres: how close the work vehicle has to be to load it
 	maxSpeed = 70, -- metres a second, 70 is 250 km/h. Who got somewhere faster isn't paid for what they do there
 	maxPay = 5000, -- the most one action may pay, whatever a job says
+	crewCall = 15, -- metres: who is this close to someone who starts a crew, and could join, is told how
 	crewWait = 180, -- seconds a crew waits for its people before it is dissolved
+	spotRoom = 3.5, -- metres: a spot of the work vehicle with someone or a vehicle this close is taken
 	carStays = 6, -- seconds the work vehicle stays once the round is over
 }
 

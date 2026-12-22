@@ -28,7 +28,7 @@ local function plot(src)
         local style=J.markOf(j,s)
         for i,loc in group do
             local name=#group>1 and title.." "..i or title
-            local marker=if J.atStart(j,loc) then false else style
+            local marker=if J.marked(j,loc) then false else style
             table.insert(list,{loc[1],loc[2],loc[3],name,marker})
         end
     end
@@ -318,7 +318,7 @@ end
 local markers={"marker","markerColour","markerSize"}
 local stepGroups={
     stepLook={"label","prompt","seconds","gesture","prop","tool","wear"},
-    stepWhere={"pick","count","map","radius","stock","back"},
+    stepWhere={"pick","count","map","radius","stock","back","by"},
     stepMark=markers,stepOwn={"cargo","item","per","into","batch"},
     stepPay={"pay","perKm","tip","limit","late","damage","level","xp"},
 }

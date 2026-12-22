@@ -28,15 +28,108 @@ local function cuffs(p,t,enable)
  end)
 end
 Jobs.command("cuff","helpCuff",function(p,t)cuffs(p,t,true)end)
-Jobs.command("uncuff","helpUncuff",function(p,t)cuffs(p,t,false)end)
+-- Staff take handcuffs or a rope off anyone, from anywhere: for someone stuck in them.
+local function release(p,t)
+ local info={name=t.fullname}
+ if not t.metadata.cuffed then return p:notify(tr("notCuffed",info),"warning")end
+ local saved,err=t:setMeta("cuffed",false)
+ if not saved then return p:notify(Jobs.why(err),"error")end
+ print("staff: "..p.fullname.." "..p.citizenid.." freed "..t.fullname.." "..t.citizenid)
+ p:notify(tr("uncuffed",info),"success")
+ if t~=p then t:notify(tr("youUncuffed",{name=p.fullname}),"info")end
+end
+Jobs.command("uncuff","helpUncuff",function(p,t)
+ if not (p.job.type=="law" and p.job.onDuty) and p:can("command.uncuff")then return release(p,t)end
+ cuffs(p,t,false)
+end)
+-- Left in handcuffs with no police around: nobody stays in them for ever. A rope can be cut, so it isn't meant.
+local alone={} -- citizen id -> since when
+LM.lifecycle.every(5000,function()
+ local rule=Config.cuffs.alone
+ if rule==nil then rule={minutes=10,metres=60}end
+ local wait=type(rule)=="table" and (tonumber(rule.minutes) or 0)*60 or 0
+ local still={}
+ if wait>0 then
+  for _,t in LM.players.getPlayers()do
+   if t.metadata.cuffed~=true then continue end
+   local guarded=false
+   for _,other in LM.players.nearbyPlayers(t.source,tonumber(rule.metres) or 60)do
+    if other.job.type=="law" and other.job.onDuty then guarded=true break end
+   end
+   if guarded then continue end
+   local since=alone[t.citizenid] or now()
+   if now()-since<wait then still[t.citizenid]=since
+   else
+    LM.events.thread(function()
+     if t:setMeta("cuffed",false)then t:notify(tr("cuffsLoose"),"info")end
+    end)
+   end
+  end
+ end
+ alone=still
+end)
+-- Their game may let a cuffed player strike all the same: the server doesn't pass it on.
+LM.lifecycle.listen("impact",function(from,hit)
+ if type(hit)~="table" then return false end
+ if hit.kind=="push" and hit.damage==0 then return end
+ local p=LM.players.getPlayer(from)
+ if not p or not p.metadata.cuffed then return end
+ -- Build 196 labels damage to a shared car as other, even in a collision.
+ if hit.weapon==0 and (hit.kind=="vehicle" or hit.kind=="other") then
+  local who=player(from)
+  if who and type(who.car)=="table" and who.car.driver==true then
+   if hit.kind=="vehicle" then return end
+   local id=type(hit.target)=="table" and hit.target.object
+   local target=type(id)=="number" and object(id)
+   if target and target.kind=="vehicle" then return end
+  end
+ end
+ return false
+end)
+-- leonidamp_backpacks: once the pockets are closed, the bag on their back. The same search, so no new question to them.
+local searches={} -- officer's number -> {officer, person}
+local function bag(p,t)
+ local ok,kind=pcall(call,"leonidamp_backpacks","wearing",t.source)
+ return ok and type(kind)=="string"
+end
+LM.network.listen("leonidamp:inv:close",function(source)
+ local s=searches[source]
+ searches[source]=nil
+ if not s or not Jobs.here(s.officer)then return end
+ local till=now()+(tonumber(Config.search.bagSeconds) or 120) -- from here on, however long they looked through the pockets
+ LM.events.thread(function()
+  local p,t=s.officer,s.person
+  local info={name=t.fullname}
+  if not Jobs.here(t) or not bag(p,t) or not p:confirm(tr("searchTitle"),tr("searchBag",info))then return end
+  if now()>till or not Jobs.here(t) or not permitted(p,t,Config.search)then return end
+  local ok,opened=pcall(call,"leonidamp_backpacks","openWorn",p.source,t.source)
+  if not ok or opened~=true then p:notify(tr("bagRefused",info),"warning")end
+ end)
+end)
+LM.lifecycle.listen("player_left",function(p)searches[p.id]=nil end)
+-- Someone with free hands and on their feet is asked first.
 Jobs.command("search","helpSearch",function(p,t)
  local cfg=Config.search
  if not permitted(p,t,cfg)then return end
- t:notify(tr("youSearched",{name=p.fullname}),"warning")
- if Jobs.progress(p,t,"searching",cfg.ms) and permitted(p,t,cfg)then
-  local ok,err=p:openStash("player:"..t.citizenid,{label=t.fullname})
-  if not ok then p:notify(Jobs.why(err),"error")end
+ local info={name=t.fullname}
+ local function free()return cfg.consent~=false and not t.metadata.cuffed and not t.metadata.isDead end
+ if free() and not LM.events.cooldown(p.source,"search",cfg.pause or 10)then return p:notify(tr("slowDown"),"warning")end
+ -- Asked before anything is held up: somebody who doesn't answer is in nobody's way, and may be cuffed meanwhile.
+ local agreed=false
+ if free()then
+  p:notify(tr("searchAsked",info),"info")
+  agreed=t:confirm(tr("searchTitle"),tr("searchText",{name=p.fullname}))
+  if not agreed and free()then return p:notify(tr("searchRefused",info),"warning")end
+  if not permitted(p,t,cfg)then return end
  end
+ Jobs.lock(p,t,"search",function()
+  t:notify(tr("youSearched",{name=p.fullname}),"warning")
+  if not Jobs.progress(p,t,"searching",cfg.ms) or not permitted(p,t,cfg)then return end
+  if not agreed and free()then return p:notify(tr("stopped"),"warning")end
+  local ok,err=p:openStash("player:"..t.citizenid,{label=t.fullname})
+  if not ok then return p:notify(Jobs.why(err),"error")end
+  if p.source then searches[p.source]={officer=p,person=t}end
+ end)
 end)
 local function fine(p,t,args)
  local cfg=Config.fine

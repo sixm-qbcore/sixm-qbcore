@@ -850,21 +850,24 @@ const UI = (() => {
 
 	// Optional leonidamp_hud overlay. Heading changes never redraw money, needs or the dial.
 	const cardinal = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-	const degrees = h('b', { class: 'plate' });
-	const direction = h('strong');
-	const leftMark = h('span'), rightMark = h('span');
-	const compass = h('div', { id: 'roadCompass', dir: 'ltr', hidden: true }, leftMark, direction, degrees, rightMark);
+	const degrees = h('b'), direction = h('strong');
+	// From 90 degrees before north to 90 after it comes round again, so either side of the mark always has something.
+	const strip = h('div', { class: 'strip' });
+	for (let at = -90; at <= 450; at += 15) {
+		strip.append(h(at % 45 ? 'i' : 'span', { class: at % 90 ? undefined : 'main', style: `--at:${at}` }, at % 45 ? null : cardinal[(at / 45 + 8) % 8]));
+	}
+	const compass = h('div', { id: 'roadCompass', dir: 'ltr', hidden: true }, h('div', { class: 'tape', 'aria-hidden': 'true' }, strip), h('div', { class: 'now' }, direction, degrees));
 	let road = false, bearing = null;
 	handlers.roadHud = message => {
 		const active = message.active === true;
 		const angle = Number.isFinite(message.bearing) ? message.bearing : null;
 		if (angle !== bearing) {
+			// Past north the tape starts over: that one step isn't shown.
+			strip.style.transition = bearing === null || Math.abs(angle - bearing) > 180 ? 'none' : '';
 			bearing = angle;
 			if (angle !== null) {
-				const index = Math.round(angle / 45) % 8;
-				leftMark.textContent = cardinal[(index + 7) % 8];
-				direction.textContent = cardinal[index];
-				rightMark.textContent = cardinal[(index + 1) % 8];
+				strip.style.setProperty('--bearing', angle);
+				direction.textContent = cardinal[Math.round(angle / 45) % 8];
 				degrees.textContent = String(angle).padStart(3, '0') + '°';
 			}
 			compass.hidden = !active || angle === null;
@@ -886,6 +889,15 @@ const UI = (() => {
 		if (!callStrip.isConnected) hud.append(callStrip);
 	};
 
+	// A new element: the number starts over, and a count still in flight ends with the old one.
+	function forget(key) {
+		const words = rows[key].words.cloneNode();
+		words.classList.remove('m-bump');
+		rows[key].words.replaceWith(words);
+		rows[key].words = words;
+		rows[key].value = null;
+	}
+
 	function drawHud() {
 		if (!callStrip.hidden && !callStrip.isConnected) hud.append(callStrip);
 		if (road && !compass.isConnected) hud.append(compass);
@@ -903,10 +915,10 @@ const UI = (() => {
 			const value = number(shown[key]);
 			const personal = key === 'bank' || key === 'cash';
 			if (typeof shown[key] === 'number') {
-				const words = rows[key].words;
 				// Snap personal balances to the server value. The separate delta still animates.
-				if (road && personal && words.targetValue !== value) words.targetValue = null;
-				Motion.count(words, value, money);
+				if (road && personal && rows[key].value !== value) forget(key);
+				rows[key].value = value;
+				Motion.count(rows[key].words, value, money);
 			}
 			on(key, typeof shown[key] === 'number' && (timers[key] || (pinned && personal) || (all && (key !== 'dirty' || value > 0 || peek))));
 			moneyRing(key);
@@ -980,10 +992,7 @@ const UI = (() => {
 			for (const key of Object.keys(PURSES)) {
 				delete sums[key];
 				delete state[key];
-				const words = rows[key].words;
-				words.targetValue = null;
-				words.textContent = '';
-				words.classList.remove('m-bump');
+				forget(key);
 				rows[`${key}Diff`].words.textContent = '';
 			}
 		}
@@ -1210,9 +1219,9 @@ const UI = (() => {
 		const percent = h('b');
 		progress.setAttribute('aria-label', text(message.label));
 		progress.replaceChildren(
-			h('div', { class: 'text' }, h('span', {}, text(message.label)), percent,
-				running.cancel ? h('span', { class: 'stop' }, t('progress_cancel'), text(keys.cancel) ? h('kbd', {}, text(keys.cancel)) : null) : null),
-			h('div', { class: 'track' }, fill));
+			h('div', { class: 'text' }, h('span', {}, text(message.label)), percent),
+			h('div', { class: 'run' }, h('div', { class: 'track' }, fill),
+				running.cancel ? h('span', { class: 'stop' }, t('progress_cancel'), text(keys.cancel) ? h('kbd', {}, text(keys.cancel)) : null) : null));
 		progress.hidden = false;
 		const start = performance.now();
 		function update() {
@@ -1242,10 +1251,19 @@ const UI = (() => {
 	});
 
 	handlers.death = (message) => {
-		clearInterval(down?.tick);
-		if (!message.visible) { down = null; deathLayer.hide(); return; }
+		if (!message.visible) { clearInterval(down?.tick); down = null; deathLayer.hide(); return; }
 		const fee = number(message.fee);
+		const same = JSON.stringify([fee, text(message.key)]);
+		if (down?.same === same) {
+			down.until = performance.now() + Math.max(0, number(message.seconds)) * 1000;
+			down.allowed = message.canRespawn === true;
+			down.button.disabled = false;
+			drawDeath();
+			return;
+		}
+		clearInterval(down?.tick);
 		down = {
+			same,
 			until: performance.now() + Math.max(0, number(message.seconds)) * 1000,
 			allowed: message.canRespawn === true,
 			timer: h('b', { role: 'timer' }),

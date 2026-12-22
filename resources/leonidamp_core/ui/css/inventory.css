@@ -1,0 +1,107 @@
+/* The pockets, the container beside them, and a card for the chosen item. css/menus.css has the controls and --m. */
+#inventory{--slot:min(max(8.6vh,71px),5.8vw);--gutter:var(--s6);--tray:calc(5*var(--slot) + 4px + var(--gutter) + 2*18*var(--m) + 2px);
+  --aside:3vw;--under:3vh;background:var(--scrim);font-size:var(--s16)}
+.tray{position:absolute;width:var(--tray);max-height:46vh;display:flex;flex-direction:column;overflow:hidden;animation:tray-in var(--dur-3) var(--ease-out)}
+@keyframes tray-in{from{opacity:0;transform:translateX(calc(24px*var(--from,1)*var(--side)))}}
+.tray header{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--s10) var(--s14);padding:var(--s14) var(--s18) var(--s12);background:var(--slant)}
+.tray:has(.cog) header{grid-template-columns:minmax(0,1fr) auto auto}
+.tray h2{font-size:calc(25*var(--m));overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.tray .used{color:var(--fg);font-weight:600;font-size:calc(15.5*var(--m));white-space:nowrap}
+.tray .track{grid-column:1/-1;height:var(--s5)}
+.cog{display:grid;place-items:center;width:calc(30*var(--m));height:calc(30*var(--m));background:var(--ink);border:1px solid var(--line-strong)}
+.cog:hover{border-color:var(--fg)}
+.cog .icon{width:60%;height:60%}
+.slots{display:grid;grid-template-columns:repeat(5,var(--slot));grid-auto-rows:var(--slot);gap:1px;min-height:0;overflow-x:hidden;overflow-y:scroll;margin:0 var(--s18) var(--s18);background:linear-gradient(var(--line),var(--line)) 0/calc(100% - var(--gutter)) no-repeat}
+.slots::-webkit-scrollbar{width:var(--gutter)}
+.slots::-webkit-scrollbar-thumb{border-inline-start:calc(2*var(--m)) solid var(--bg)}
+
+/* A slot. The amount stands first, the number of a quick slot last, the name below. */
+.tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:var(--s4);padding:0 calc(3*var(--m)) var(--s6);overflow:hidden;background:var(--surface);touch-action:none;text-align:center}
+.tile.empty{background:var(--ink)}
+.tile:active:enabled{transform:none}
+.tile .icon{width:40%;height:40%;margin-bottom:calc(2*var(--m));transition:transform var(--dur-1) var(--ease-out)}
+.tile:has(>.name[data-lines]) .icon{--fit:min(33%,calc(var(--slot)*.5 - 15px));width:var(--fit);height:var(--fit);margin:0 0 -2px}
+.tile .name{width:100%;overflow:hidden;font:600 max(11.5px,calc(var(--slot)*.15))/1.1 var(--font-sans);text-transform:none;letter-spacing:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+:root[data-style=game] :is(#inventory,#drag) .tile>.name:not([data-lines]){white-space:nowrap}
+:is(#inventory,#drag) .tile>.name[data-lines]{text-wrap:balance}
+.tile .count{position:absolute;top:var(--s4);inset-inline-start:var(--s6);font:600 calc(14.5*var(--m))/1.2 var(--font-mono)}
+.tile .drawn{position:absolute;inset-inline-end:var(--s4);top:calc(24*var(--m));padding:0 var(--s5);background:var(--accent);color:var(--on-accent,var(--white));font:italic 700 calc(13*var(--m))/1.3 var(--font-display);text-transform:uppercase}
+.tray[data-side=player] .tile:nth-child(-n+5)::after{content:attr(data-slot);position:absolute;top:var(--s4);inset-inline-end:var(--s4);min-width:var(--s18);padding:0 var(--s4);background:var(--ink);border:1px solid var(--line-strong);color:var(--muted);font:600 calc(12.5*var(--m))/1.35 var(--font-mono)}
+.tile:hover:not([data-cur]){background:var(--raised)}
+.tile:hover:not(.empty) .icon{transform:translateY(-2px)}
+.tile:is([data-cur],[data-over]){outline:2px solid var(--accent);outline-offset:-2px;background:var(--raised)}
+html:not([data-input=mouse]) .tile:focus{outline-color:var(--accent)}
+.tray[data-over]{outline:2px solid var(--accent);outline-offset:-1px}
+.tile[data-dragged]{background:var(--ink)}
+.tile[data-dragged]>*,.tile[data-gone]>:not(.lifted){opacity:.35}
+#inventory[data-pending] .slots{cursor:progress}
+
+/* What is in the hand */
+.lifted{background:var(--raised);outline:2px solid var(--accent);outline-offset:-2px;box-shadow:0 12px 24px -8px rgb(0 0 0/.6)}
+.tile>.lifted{position:absolute;inset:calc(-1*var(--m)) var(--s5) calc(9*var(--m));z-index:1}
+#drag{position:fixed;inset:0;z-index:5;pointer-events:none;--slot:min(max(8.6vh,71px),5.8vw)}
+#drag .lifted{position:absolute;left:0;top:0;width:var(--slot);height:var(--slot)}
+
+/* What lies under the mouse */
+#inventory .tip{position:absolute;left:0;top:0;z-index:3;width:max-content;max-width:calc(270*var(--m));padding:var(--s10) var(--s12);background:var(--bg);border:1px solid var(--line-strong);border-inline-start:4px solid var(--fg);pointer-events:none}
+.tip>*{animation:m-fade var(--dur-1) var(--ease-out)}
+.tip strong{display:block;font:italic 700 calc(19*var(--m))/1.15 var(--font-display);text-transform:uppercase;overflow-wrap:anywhere}
+.tip span{font-size:calc(14.5*var(--m));color:var(--muted)}
+.tip p{margin-top:var(--s4);font-size:calc(14.5*var(--m));line-height:1.35}
+
+/* The card */
+#inventory .details{position:absolute;display:flex;flex-direction:column;gap:var(--s14);width:min(calc(440*var(--m)),calc(94vw - var(--tray)));max-height:93vh;overflow:auto;padding:var(--s18);animation:m-pop-in var(--dur-3) var(--ease-out)}
+.what{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:var(--s14);align-content:center}
+.portrait{grid-area:1/1/3/2;display:grid;place-items:center;width:calc(76*var(--m));height:calc(76*var(--m));background:var(--plate-bg);color:var(--plate-fg);box-shadow:var(--edge)}
+.portrait .icon{width:54%;height:54%}
+.what h2{grid-area:1/2;align-self:end;padding:0;background:none;color:var(--fg);font-size:calc(26*var(--m));line-height:1.1;animation:none}
+.what .about{grid-area:2/2;margin-top:var(--s4);font-size:var(--s15);line-height:1.35;color:var(--muted)}
+.what:not(:has(.about)) h2{grid-row:1/3;align-self:center}
+.fact{grid-column:1/-1;display:flex;justify-content:space-between;gap:var(--s10);margin-top:var(--s8);padding-top:var(--s8);border-top:1px solid var(--line);font-size:var(--s15);color:var(--muted)}
+.fact b{color:var(--fg);font-weight:600;overflow-wrap:anywhere}
+.fact.amount{grid-area:1/3/3/4;align-self:center;flex-direction:column;align-items:flex-end;gap:0;margin:0;padding:0;border:0;white-space:nowrap}
+.fact .times{color:var(--fg);font:italic 800 calc(26*var(--m))/1.1 var(--font-display)}
+.fact .times:empty{display:none}
+.fact.amount b{color:var(--muted);font-weight:400}
+.details .buttons{display:flex;flex-wrap:wrap;gap:var(--s8)}
+.details .button{flex:1 1 auto;padding-inline:var(--s8)}
+.details .buttons:not(:has([data-action=back]))>.primary:not(:only-child){flex-basis:100%}
+#inventory .say{color:var(--muted);line-height:1.4}
+#inventory .error{font-size:calc(15.5*var(--m))}
+.minor{display:flex;flex-wrap:wrap;gap:calc(2*var(--m)) var(--s16);padding-top:var(--s10);border-top:1px solid var(--line)}
+.minor button{display:flex;align-items:center;gap:calc(7*var(--m));min-height:calc(32*var(--m));font-size:var(--s16);color:var(--muted)}
+.minor button:hover{color:var(--fg)}
+.minor .icon{width:var(--s15);height:var(--s15)}
+.minor .last{margin-inline-start:auto}
+html:not([data-input=mouse]) .minor>*~.last{display:none}
+.stepper{display:flex;gap:var(--s6)}
+.stepper input{flex:1;width:auto;text-align:center;font-size:var(--s20)}
+.stepper button{flex:none;min-height:calc(46*var(--m));background:var(--ink);border:1px solid var(--line-strong);font-size:calc(19*var(--m));text-align:center}
+.stepper button:hover{border-color:var(--fg)}
+.stepper .all{padding:0 var(--s18);font-size:var(--s17)}
+.people{display:flex;flex-direction:column;max-height:calc(230*var(--m));overflow-y:auto;background:var(--surface);border:1px solid var(--line)}
+.people .row{justify-content:space-between;width:100%}
+.people .row:hover{background:var(--raised);box-shadow:var(--start)}
+.people .aside{white-space:nowrap}
+
+/* Three arrangements: one above the other at the side, a belt of ten in the middle, or one at each side. */
+:root:is([data-layout=stacked],[data-layout=belt]) .tray{inset-inline-end:var(--aside);bottom:var(--under)}
+:root:is([data-layout=stacked],[data-layout=belt]) .tray[data-side=other]{bottom:51vh}
+:root:is([data-layout=stacked],[data-layout=belt]) .tray:only-of-type{max-height:90vh}
+:root:is([data-layout=stacked],[data-layout=belt]) #inventory .details{inset-inline-end:calc(var(--aside) + var(--tray) + 1.5vw);bottom:var(--under)}
+:root[data-layout=belt] #inventory{--slot:min(max(8.2vh,69px),5.6vw);--tray:calc(10*var(--slot) + 9px + var(--gutter) + 2*18*var(--m) + 2px);--aside:clamp(30vw,calc(50vw - var(--tray)/2),36vw)}
+:root[data-layout=belt] #drag{--slot:min(max(8.2vh,69px),5.6vw)}
+:root[data-layout=belt] .slots{grid-template-columns:repeat(10,var(--slot))}
+:root[data-layout=belt] #inventory .details{inset-inline-end:1.5vw;width:calc(var(--aside) - 3vw)}
+:root[data-layout=sides] .tray{top:6vh;max-height:88vh}
+:root[data-layout=sides] .tray[data-side=player]{--from:-1;inset-inline-start:var(--inset)}
+:root[data-layout=sides] .tray[data-side=other]{inset-inline-end:var(--inset)}
+:root[data-layout=sides] #inventory .details{left:50%;bottom:6vh;translate:-50% 0;width:min(calc(440*var(--m)),calc(100vw - 2*var(--inset) - 2*var(--tray) - 3vw))}
+@media(max-width:1000px){
+  #inventory{--slot:min(8.6vh,7.8vw)}
+  :root[data-layout=sides] .tray{top:2vh;max-height:55vh}
+  :root[data-layout=sides] #inventory .details{width:90vw;max-height:37vh;bottom:2vh}
+}
+#inventory[data-free]{background:transparent}
+#inventory[data-free] .cap,html[data-input=pad] #inventory .cap.no-pad{display:none}
+html[data-input=pad] #inventory .button:has(> .cap.no-pad){display:flex}

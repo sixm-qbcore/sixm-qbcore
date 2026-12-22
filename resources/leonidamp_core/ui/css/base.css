@@ -1,0 +1,66 @@
+/* What the parts of this page share, after the kit. Each part has its own file. */
+[hidden]{display:none!important}
+*{margin:0;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
+:root{--safe:0px;--u:calc(100vh / 1080);--shift:0px;--inset:max(3vw,(100vw - 230vh) / 2)}
+:root[data-tone=dark]{color-scheme:dark}
+:root[data-tone=light]{color-scheme:light}
+html{font-size:clamp(12px,.83333vw,20px)}
+body{height:100vh;overflow:hidden;font:max(14px,1rem)/1.4 var(--font-sans);font-variant-numeric:tabular-nums;cursor:default}
+button,input,select,textarea{font:inherit;color:inherit;accent-color:var(--accent)}
+button{padding:0;border:0;background:transparent;text-align:start;cursor:pointer;transition:transform var(--dur-1) var(--ease-out)}
+button:hover:enabled{border-color:var(--fg)}
+button:disabled{opacity:.55;cursor:default}
+button:active:enabled{transform:scale(.97)}
+:where(h1,h2,h3,.plate,label,button){font-family:var(--font-display);font-weight:700;font-style:italic;text-transform:uppercase;letter-spacing:.02em}
+.plate{display:inline-block;width:fit-content;max-width:100%;line-height:1.05;font-size:clamp(28px,2.125rem,36px);font-weight:800;padding:.06em .3em .12em;overflow-wrap:anywhere;transform-origin:left;animation:wipe var(--dur-3) var(--ease-out) var(--delay) backwards}
+.plate:dir(rtl){transform-origin:right}
+h1,h2{font-size:2rem;font-weight:700;line-height:1.2;text-wrap:balance}
+h1,h2,p,dd,.name,.about{overflow-wrap:anywhere}
+kbd{font:600 max(12px,.8rem)/1.3 var(--font-mono);text-align:center;padding:2px 6px;background:var(--ink);border:1px solid var(--line-strong);color:var(--fg)}
+:focus-visible{outline-offset:-2px}
+html:not([data-input=mouse]) :focus{outline:2px solid var(--fg);outline-offset:-2px}
+::selection{color:var(--white);background:var(--accent)}
+::placeholder{color:var(--muted)}
+::-webkit-scrollbar{width:.375rem}
+
+@keyframes dock{from{opacity:0;transform:translateX(calc(24px * var(--side)))}}
+@keyframes left-in{from{opacity:0;transform:translateX(calc(-24px * var(--side)))}}
+@keyframes rise{from{opacity:0;transform:translateY(var(--rise))}}
+@keyframes pop{from{opacity:0;transform:translateY(var(--rise)) scale(.98)}}
+@keyframes wipe{from{transform:scaleX(0)}}
+@keyframes fade{from{opacity:0}}
+@keyframes bump{40%{transform:scale(1.08)}}
+@keyframes nudge{25%{transform:translateX(-5px)}50%{transform:translateX(4px)}75%{transform:translateX(-2px)}}
+.m-item{animation:rise var(--dur-2) var(--ease-out) calc(var(--delay) + min(var(--i,0),9) * var(--stagger) * .8) backwards}
+.m-error{animation:nudge var(--dur-2) var(--ease-out)}
+.m-bump{animation:bump var(--dur-2) var(--ease-out)}
+
+.screen{position:fixed;inset:0}
+.icon{width:1.25rem;height:1.25rem}
+.icon,.disc,.glyph{fill:currentColor;flex:none}
+.error{font-weight:600}
+.cap kbd,.button>kbd,.stop kbd{display:inline-grid;place-items:center;min-width:1.5rem;height:1.5rem;padding:0 .4375rem;font-size:max(12px,.8125rem);font-weight:700;line-height:1;text-transform:uppercase}
+html:not([data-input=keys]) .on-keys,html:not([data-input=pad]) .on-pad{display:none}
+.cap .on-pad{padding:0}
+html:not([data-input=mouse]) .cap:has(kbd)+.icon{display:none}
+html[data-input=pad] .cap:not(:has(.on-pad))+.icon{display:block}
+.hint{display:inline-flex;align-items:center;gap:.5rem}
+html[data-input=mouse] :is(.hint,.cap){display:none}
+.buttons{display:flex;gap:.625rem}
+.button{display:flex;align-items:center;justify-content:center;gap:.5625rem;min-height:3.25rem;padding:.5rem 1.25rem;line-height:1.15}
+.button .icon{width:1.125rem;height:1.125rem}
+.button:disabled{opacity:.5}
+h1,h2,.button,.label,.brand,.shown,.segment,.row .name,.caps,.money,dt,.hint,.clock,.note strong,#progress .text,footer,.got,.speed,.gear,.minor button{font-family:var(--font-display);font-style:italic;font-weight:700;text-transform:uppercase;letter-spacing:.02em}
+.brand,.label,dt,.aside,.say,.about,#menu .place,#menu header p,#menu footer,#dialog .text,.clock,.tray .used,.fact,#progress .stop{color:var(--muted)}
+.panel,.frame,.card,.choices,#person-coming{background:var(--panel,var(--bg));border:1px solid var(--line-strong)}
+.panel,.frame,.card,.choices,#person-coming,.note,.got,#prompt,#drive{border-radius:var(--radius,0)}
+:root[data-accent] .button.primary{background:var(--accent);color:var(--on-accent)}
+:root[data-accent] ::selection{background:var(--accent);color:var(--on-accent)}
+.track,.gauge-bar{background:var(--line-strong);height:6px;overflow:hidden}
+.track i,.gauge-bar i{display:block;height:100%;background:var(--fg);transform:scaleX(var(--v,0));transform-origin:left;transition:transform var(--dur-2) var(--ease-out)}
+.track:dir(rtl) i{transform-origin:right}
+.track:is([data-level=high],[data-level=full]) i{background:var(--accent)}
+
+/* Reduced motion: nothing moves at all. The kit's 1 ms would let an endless loop flicker. */
+:root[data-motion=reduced] *,:root[data-motion=reduced] ::before,:root[data-motion=reduced] ::after{animation:none!important;transition:none!important}
+@media (prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}

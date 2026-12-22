@@ -14,32 +14,21 @@
   const svg = (box, paths, cls) => {
     const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     el.setAttribute('viewBox', box); el.setAttribute('aria-hidden', 'true');
-    if (cls) { el.setAttribute('class', cls); el.setAttribute('preserveAspectRatio', 'none'); }
+    if (cls) { el.setAttribute('class', cls); el.setAttribute('preserveAspectRatio', 'xMidYMid slice'); }
     for (const d of paths) { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d); el.append(p); }
     return el;
   };
-  // The fine lines of a banknote: waves that cross, and a rose for the seal.
-  const waves = (() => {
-    const out = [];
-    for (let k = 0; k < 26; k++) {
-      let d = '';
-      for (let x = 0; x <= 672; x += 12) {
-        const y = 76 + k * 14 + Math.sin(x / 46 + k * .42) * 13 + Math.sin(x / 19 - k * .7) * 4;
-        d += `${x ? 'L' : 'M'}${x} ${y.toFixed(1)}`;
-      }
-      out.push(d);
-    }
-    return out;
-  })();
-  const rose = (petals, big, small) => {
+  // Fine lines behind the print, others on each kind of paper: waves, a road to the horizon, rings.
+  const many = (n, line) => Array.from({ length: n }, (_, k) => line(k));
+  const waves = many(30, (k) => {
     let d = '';
-    for (let i = 0; i <= 360; i++) {
-      const a = i / 180 * Math.PI, r = big + small * Math.cos(petals * a);
-      d += `${i ? 'L' : 'M'}${(26 + r * Math.cos(a)).toFixed(2)} ${(26 + r * Math.sin(a)).toFixed(2)}`;
-    }
-    return d + 'Z';
+    for (let x = 0; x <= 704; x += 16) d += `${x ? 'L' : 'M'}${x} ${(k * 16 - 12 + Math.sin(x / 52 + k * .4) * 12).toFixed(1)}`;
+    return d;
+  });
+  const NETS = {
+    driver: many(33, (k) => `M${480 + (k - 16) * 5} 60L${480 + (k - 16) * 70} 440`),
+    weapon: many(22, (k) => `M${540 - k * 22 - 12} 240a${k * 22 + 12} ${k * 22 + 12} 0 1 0 ${k * 44 + 24} 0a${k * 22 + 12} ${k * 22 + 12} 0 1 0 ${-k * 44 - 24} 0`),
   };
-  const SEAL = [rose(12, 20, 4), rose(12, 14, -5), rose(8, 7, 3)];
   const NOBODY = ['M52 22a22 24 0 1 1 0 48a22 24 0 1 1 0-48zM8 122c2-30 20-44 44-44s42 14 44 44z'];
 
   const face = (photo) => {
@@ -51,32 +40,48 @@
     return `background-image:url(${photo.sex}_face.webp);background-size:1000% ${rows * 100}%;background-position:${col / 9 * 100}% ${row / (rows - 1) * 100}%`;
   };
 
-  function paper(card, p) {
-    const look = face(card.photo);
-    const field = ([label, value], i) => h('div', i === 0 ? { class: 'wide' } : {}, h('dt', {}, str(label)), h('dd', {}, str(value)));
-    const kind = /^[a-z]+$/.test(str(p.kind)) ? p.kind : 'id';
-    return h('article', { class: `card ${kind}` },
-      svg('0 0 672 424', waves, 'net'),
-      h('header', {}, svg('0 0 52 52', SEAL), h('h1', { class:'plate' }, str(p.title)), h('p', {}, str(p.issuer))),
-      look ? h('div', { class: 'photo', style: look }) : h('div', { class: 'photo' }, svg('0 0 104 120', NOBODY)),
-      look ? h('div', { class: 'ghost', style: look }) : null,
-      h('dl', {}, (Array.isArray(p.fields) ? p.fields : []).slice(0, 7).map(field)),
-      h('div', { class: 'sign' }, str(card.sign)),
-      h('div', { class: 'code' }, str(p.code)));
+  // Our type has Latin letters only: other scripts stand upright, in the type of the system.
+  const LATIN = /^[\u0000-\u024f\u1e00-\u20cf\u2190-\u21ff]*$/;
+  const say = (tag, cls, text) => h(tag, { class: LATIN.test(text) ? cls : `${cls} plain`, dir: 'auto' }, text);
+
+  function paper(card, p, swapped) {
+    const look = face(card.photo), code = str(p.code);
+    const field = ([label, value], i) => h('div', i === 0 ? { class: 'name' } : {}, say('dt', '', str(label)), say('dd', /\d/.test(str(value)) && i ? 'mono' : '', str(value)));
+    const kind = /^[a-z]+$/.test(str(p.kind)) ? p.kind : 'id', title = str(p.title);
+    return h('article', { class: `card m-pop ${kind}${swapped ? ' m-swap' : ''}`, style: `--dir:${way}` },
+      svg('0 0 704 440', Object.hasOwn(NETS, kind) ? NETS[kind] : waves, 'net'),
+      h('header', {}, h('h1', { class: LATIN.test(title) ? 'plate' : 'plate plain' }, h('span', { dir: 'auto' }, title)), say('p', 'eyebrow', str(p.issuer)),
+        /^[A-Z]{2}/.test(code) ? h('b', { class: 'letters', 'aria-hidden': 'true' }, code.slice(0, 2)) : null),
+      h('div', { class: 'photo' }, look ? h('i', { style: look }) : svg('0 0 104 120', NOBODY)),
+      h('dl', {}, (Array.isArray(p.fields) ? p.fields : []).slice(0, 7).filter(Array.isArray).map(field)),
+      say('div', 'sign', str(card.sign)),
+      h('div', { class: 'code' }, code));
   }
 
-  let shown = null, front = 0;
+  let shown = null, front = 0, way = 1;
+  const papers = () => (shown && Array.isArray(shown.card.papers) ? shown.card.papers.slice(0, 4) : []);
   function draw() {
-    if (!shown) { root.hidden = true; root.replaceChildren(); return; }
-    const { card, mine, hints } = shown;
-    const papers = Array.isArray(card.papers) ? card.papers.slice(0, 4) : [];
-    const rest = papers.map((p, i) => [p, i]).filter(([, i]) => i !== front);
+    const { card, mine, hints } = shown, all = papers();
+    root.classList.toggle('theirs', !mine);
     root.replaceChildren(...[
-      rest.length ? h('div', { class: 'others' }, rest.map(([p, i]) => h('button', { 'aria-label': str(p.title), onclick: () => { front = i; draw(); } }, paper(card, p)))) : null,
-      papers[front] ? paper(card, papers[front]) : null,
-      mine && hints ? h('div', { class: 'hint' }, hints.map(([key, words]) => h('span', {}, h('kbd', {}, str(key)), str(words)))) : null,
+      all.length > 1 ? h('nav', { class: 'others', role: 'tablist', style: `--n:${all.length}` }, all.map((p, i) => h('button', { class: 'tab', role: 'tab', onclick: () => turn(i) }, say('span', '', str(p.title)))), h('i', {})) : null,
+      all.length ? paper(card, all[front]) : null,
+      mine && Array.isArray(hints) && hints.length ? h('div', { class: 'hint' }, hints.map(([key, words]) => h('span', {}, h('kbd', { class: 'kbd' }, str(key)), str(words)))) : null,
     ].filter(Boolean));
-    root.hidden = false;
+    mark();
+  }
+  function mark() {
+    const tabs = root.querySelector('.others');
+    if (!tabs) return;
+    tabs.style.setProperty('--at', front);
+    tabs.querySelectorAll('.tab').forEach((b, i) => b.setAttribute('aria-selected', String(i === front)));
+  }
+  // Another paper: only the card changes, the mark slides.
+  function turn(i, dir = i < front ? -1 : 1) {
+    if (!shown || i === front || !papers()[i]) return;
+    front = i; way = dir;
+    root.querySelector('.card').replaceWith(paper(shown.card, papers()[i], true));
+    mark();
   }
   const post = (name, body) => {
     if (typeof GetParentResourceName !== 'function') return;
@@ -85,12 +90,21 @@
   addEventListener('message', (e) => {
     const m = e.data;
     if (!m || typeof m !== 'object' || !('card' in m)) return;
-    shown = m.card && typeof m.card === 'object' ? m : null; front = 0; draw();
+    const open = m.card && typeof m.card === 'object';
+    front = 0; way = 1;
+    if (!open) {
+      shown = null;
+      return Motion.close(() => { if (!shown) { root.hidden = true; root.replaceChildren(); } });
+    }
+    shown = m;
+    draw();
+    root.hidden = false;
+    Motion.open();
   });
   addEventListener('keydown', (e) => {
     if (!shown || !shown.mine) return;
-    const n = shown.card.papers.length;
-    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { front = (front + (e.key === 'ArrowRight' ? 1 : n - 1)) % n; draw(); }
+    const n = papers().length;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const by = e.key === 'ArrowRight' ? 1 : -1; turn((front + by + n) % n, by); }
     else if (e.key === 'Escape' || e.key === 'Enter' || e.key === 'Backspace') post('close');
     else return;
     e.preventDefault();

@@ -430,8 +430,9 @@ local function take(inv, slot: number, count: number)
 	end
 end
 
--- Takes `count` of an item, from `slot` only if given.
-local function pull(inv, name, count, slot)
+-- Takes `count` of an item, from `slot` only if given. With `metadata` too, only
+-- if the slot holds exactly that; {} and none are the same.
+local function pull(inv, name, count, slot, metadata)
 	local n = good_count(count)
 	if not n then
 		return nil, "invalid_amount"
@@ -439,6 +440,9 @@ local function pull(inv, name, count, slot)
 	if slot then
 		local item = inv.items[slot]
 		if not item or item.name ~= name or item.count < n then
+			return nil, "not_enough_items"
+		end
+		if metadata ~= nil and not Core.same(item.metadata or {}, metadata) then
 			return nil, "not_enough_items"
 		end
 		take(inv, slot, n)
@@ -472,12 +476,44 @@ function Inventory.remove(inv, name, count, slot)
 	return ok, why
 end
 
+-- Where the item that was in `slot` lies now: there, or where one with exactly the same
+-- metadata is. Nil: gone, whatever else of that name there is.
+function Inventory.whereIs(inv, name: string, slot: number, metadata): number?
+	local function same(item): boolean
+		return item ~= nil and item.name == name and Core.same(item.metadata or {}, metadata or {})
+	end
+	if same(inv.items[slot]) then
+		return slot
+	end
+	local found = nil
+	for s, item in inv.items do
+		if same(item) and (not found or s < found) then
+			found = s
+		end
+	end
+	return found
+end
+
+-- One of them goes. Never another stack in its place.
+function Inventory.useUp(inv, name: string, slot: number, metadata)
+	local from = Inventory.whereIs(inv, name, slot, metadata)
+	if not from then
+		return nil, "not_enough_items"
+	end
+	return Inventory.remove(inv, name, 1, from)
+end
+
 -- A transfer never edits metadata in place. Share it during planning and
 -- replace a slot record when its count changes.
 local function draft(inv)
 	return { slots = inv.slots, maxWeight = inv.maxWeight, items = table.clone(inv.items) }
 end
 
+-- takes = {{name, count, slot?, metadata?}}, gives = {{name, count, metadata?}}.
+-- `metadata` in a take pins the stack that was chosen earlier, and needs `slot`:
+--   { name = item.name, count = 1, slot = item.slot, metadata = item.metadata or {} }
+-- Another stack in that slot by now: nil, "not_enough_items", and nothing changes.
+-- Without a slot, or not plain data: nil, "invalid_metadata".
 -- Only publish once the other parts of the deal have been applied.
 function Inventory.exchange(inv, takes, gives)
 	local trial = draft(inv)
@@ -486,7 +522,11 @@ function Inventory.exchange(inv, takes, gives)
 		if slot ~= nil and (type(slot) ~= "number" or not LeonidaMP.int(slot, 1)) then
 			return nil, "invalid_amount"
 		end
-		local ok, why = pull(trial, entry.name, entry.count, slot)
+		local metadata = entry.metadata
+		if metadata ~= nil and (slot == nil or not good_metadata(metadata)) then
+			return nil, "invalid_metadata"
+		end
+		local ok, why = pull(trial, entry.name, entry.count, slot, metadata)
 		if not ok then return nil, why end
 	end
 	local ok, why = fill(trial, gives)
@@ -1163,7 +1203,8 @@ net.on("leonidamp:inv:give", function(source, slot, count, target)
 end)
 
 local shortcutItems={jerrycan=true,radio=true,lockpick=true,repairkit=true,rope=true,defib=true}
-net.on("leonidamp:inv:use", function(source, slot)
+-- In a thread: one to throw may have to wait for an answer.
+local function use_slot(source, slot)
 	local s, c = session(source)
 	if not s or not LeonidaMP.cooldown(source, "use", 0.5) then
 		return
@@ -1191,12 +1232,26 @@ net.on("leonidamp:inv:use", function(source, slot)
 				Core.weapons.putAway(source, use.weapon)
 				return
 			end
-			local ok, why = Core.weapons.equip(source, use.weapon)
+			-- One to throw is paid for when it is thrown: see server/weapons.luau. Whether the
+			-- last one was, their game may have to say first, and much can change meanwhile.
+			local known = Core.weapons.settled(source, use.weapon)
+			local s_now, c_now = session(source)
+			if s_now ~= s or c_now ~= c then
+				return
+			elseif not known then
+				return refuse(source, "busy")
+			end
+			local there = c.inventory.items[slot]
+			if not there or there.name ~= item.name or not Core.same(there.metadata or {}, item.metadata or {}) then
+				return refuse(source, "not_enough_items")
+			end
+			item, remaining = there, there.count
+			local ok, why = Core.weapons.equip(source, use.weapon, { name = item.name, slot = slot, metadata = item.metadata, keep = use.keep })
 			if not ok then
 				return refuse(source, why)
 			end
 		end
-		if not use.keep then
+		if not use.keep and not Core.weapons.thrown(use.weapon) then
 			local removed, why = Inventory.remove(c.inventory, item.name, 1, slot)
 			if not removed then return refuse(source, why) end
 			remaining -= 1
@@ -1214,4 +1269,7 @@ net.on("leonidamp:inv:use", function(source, slot)
 		end
 	end
 	emit("leonidamp:itemUsed", source, { name = item.name, slot = slot, count = remaining, metadata = item.metadata })
+end
+net.on("leonidamp:inv:use", function(source, slot)
+	LeonidaMP.thread(use_slot, source, slot)
 end)

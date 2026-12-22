@@ -3,6 +3,7 @@ local ready=false
 local fallback=type(SendNUIMessage)~="function"
 local feed,history,options,words={},{},{},{}
 local safe=0
+local covered=false
 local function post(data)if ready then SendNUIMessage(data)end end
 local function append(list,value,cap)
  table.insert(list,value)
@@ -203,6 +204,19 @@ local function pressed(action,key)
  if type(input.action_pressed)=="function"then return input.action_pressed(action)end
  return input.pressed(key)
 end
+-- The core's menu stands where the lines are, and nothing else does: with the pockets, a page or a question open they stay.
+-- A dialog takes the menu's place. What the player answers goes to the server only, which tells us.
+local menu
+local function cover(id)
+ menu=id
+ local on=menu~=nil
+ if on~=covered then covered=on post({action="covered",on=on})end
+end
+local function uncover(id)if menu and id==menu then cover()end end
+LM.network.listen("leonidamp:ui:menu",function(id,def)if type(id)=="string" and type(def)=="table" then cover(id)end end)
+LM.network.listen("leonidamp:ui:dialog",function()cover()end)
+LM.network.listen("leonidamp:ui:close",uncover)
+LM.network.listen("leonidamp_chat:answered",uncover)
 LM.lifecycle.listen("tick",function()
  if clipboard and (not session or now()>clipboard.deadline)then release()end
  local s=session
@@ -315,6 +329,7 @@ if not fallback then
   ready,fallback=true,false
   ui.hide("left")
   init()
+  if covered then post({action="covered",on=true})end
   for _,item in feed do drawLine(item.data)end
   if session then post({action="open",open=true,command=session.buffer[1]=="/"})redraw()end
  end)

@@ -5,11 +5,15 @@ The adapted resources include subsequent changes reviewed from
 `50ebe713f80334a4385612ca56fb92a9945e2ee8` to the upstream 1.0.0 release
 `717583ac2eda65edc66526316c2242232c9f370b` and through
 `6413af7d0c0fb134ad3c7b8d7d606f339bbd71db`.
+The upstream 1.1.0 release
+`84750049091bd86f99dfefd19fcbc5c56f82f8b6` was reviewed for the resources
+listed under Local changes. The upstream development branch was reviewed at
+`755da014a896043d2b17bcdb934740a15de6359f`.
 
 The RP framework is licensed under `LGPL-3.0-or-later`. See the accompanying
 LICENSE and retained notices. The headless test player links the matching
 vendored network library and is licensed under `GPL-3.0-or-later`.
-See [LICENSE](LICENSE) for both texts.
+See LICENSE.GPL.
 
 ## Local changes
 
@@ -21,6 +25,19 @@ track upstream 1.0.0. The original vendored resources remain a reference.
 Local patches adapt resource names, scripts, events, commands and database
 objects. The core reads health locally for the optional HUD bar. One
 native ground resource manages all six dropped-item slots.
+
+Ten resources were added after the review of upstream 1.1.0: arsenal,
+backpacks, carstorage, gatekeeper, greenhouse, heists, incidents,
+quickmenu, testlab and workbench. They use names, texts and item ids of
+their own. A file adapted from upstream states this in its first line. The
+LeonidaMP core includes revised inventory exchange checks, throwable
+accounting, character weapon cleanup, restraint and departure checks,
+logout handling and HUD layout changes. The database schema and network
+protocol are unchanged.
+
+The staff resource carries its own AGPL-3.0-or-later terms. Retain
+leonidamp_staff/LICENSE.txt and NOTICE.txt and provide network users
+with access to the corresponding source for the deployed version.
 
 ## Upgrading from the upstream package
 

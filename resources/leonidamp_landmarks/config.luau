@@ -11,9 +11,10 @@ Config = {
 	locale = nil, -- nil: the language of leonidamp_core. Or a table of Config.text below: "en", "fr"
 
 	-- How many of a kind stay at the edge of the small map when they are far away: the nearest ones, as they change while
-	-- a player moves. 0: none, "all": every one. A kind may have an `always` of its own.
+	-- a player moves. 0: none, icons show only when close. "all": every one. A kind may have an `always` of its own, and
+	-- a player can pick "Always" for a kind in /ui.
 	-- These turn pink: it is the only colour the game keeps at the edge. So give no kind pink, or all of it stays there.
-	always = 1,
+	always = 0,
 
 	-- on: whether it shows until a player chooses. Every kind is in their menu.
 	-- colour: green, yellow, red, purple, teal, white or black. Blue ones turn into squares on the big map.
@@ -24,7 +25,7 @@ Config = {
 	-- some left out. They were put there by hand, so a few are some metres off.
 	kinds = {
 		fuel = {
-			on = true, always = "all", icon = "blip_store_gas_station", colour = "yellow",
+			on = true, icon = "blip_store_gas_station", colour = "yellow",
 			at = {
 				{ -3162, 6973 }, { -3634, 746 }, { -2698, 4179 }, { -6234, -763 }, { -3280, -2993 },
 				{ -1305, 994 }, { -1558, -65 }, { -6378, -6400 }, { 171, 4021 }, { -2151, -5219 },
@@ -32,7 +33,7 @@ Config = {
 			},
 		},
 		customs = {
-			on = true, always = "all", icon = "blip_store_mod_car_street", colour = "white",
+			on = true, icon = "blip_store_mod_car_street", colour = "white",
 			at = {
 				{ -870, 973 }, { -2244, 288 },
 			},

@@ -27,7 +27,7 @@
     less: 'Less', more: 'More', variant: 'Colour', natural: 'Natural', tag_young: 'Young', tag_adult: 'Adult', tag_old: 'Older', title: 'New character',
   };
   let s = STRINGS, stock = {}, catalogue = [], look = {}, first = {}, past = [], waiting = null;
-  let cat = null, tab = null, tag = null, open = false, focus = null, extra, pay = null, ready = '';
+  let cat = null, tab = null, tag = null, open = false, focus = null, extra, pay = null, ready = '', way = 1;
 
   const t = (key, vars = {}) => (s[key] ?? key).replace(/\{(\w+)\}/g, (all, name) => vars[name] ?? all);
   const list = (value) => (Array.isArray(value) ? value.filter((v) => v && typeof v === 'object') : []); // Luau's empty table is {}
@@ -83,6 +83,7 @@
   const colour = (c, part) => { const i = c.parts.indexOf(part) + 1; return c.parts[i] && colourOf(c, i) ? c.parts[i] : null; };
   const has = (o, id) => o.id === id || Boolean(o.all?.includes(id));
   const option = (part) => part.options.find((o) => has(o, look[part.id])) ?? null;
+  const money = (n) => '$' + n.toLocaleString('en-US');
   const label = (part, o) => o.label || `${part.options.indexOf(o) + 1}`;
 
   // ---------------------------------------------------------------- changes
@@ -123,6 +124,21 @@
     b.sync();
     return b;
   }
+  // Boxes of one size in columns, and the one mark that slides to the chosen one.
+  function grid(cls, cols, kids, chosen = 'aria-pressed') {
+    const mark = h('i', { class: 'mark' }), el = h('div', { class: `grid ${cls}` }, kids, mark);
+    el.style.setProperty('--cols', cols);
+    el.sync = () => {
+      for (const b of kids) b.sync?.();
+      const at = kids.findIndex((b) => b.getAttribute?.(chosen) === 'true');
+      mark.hidden = at < 0;
+      if (at < 0) return;
+      mark.style.setProperty('--x', at % cols);
+      mark.style.setProperty('--y', Math.floor(at / cols));
+    };
+    el.sync();
+    return el;
+  }
   function piece({ src, cols, rows }, at) {
     const el = h('i', { class: 'thumb' });
     el.style.backgroundImage = `url("${encodeURI(String(src))}")`;
@@ -138,40 +154,86 @@
     b.append(h('span', { class: 'name' }, o ? label(part, o) : t('none')));
     return b;
   });
-  const tones = (part) => h('div', { class: 'tones' }, part.options.map((o) => choice(part, o, (b) => {
-    b.className = 'tone'; painted(b, o.color); b.append(icon('check')); return b;
+  const tones = (part, cols) => grid('tones', cols, part.options.map((o) => choice(part, o, (b) => {
+    b.className = 'tone'; b.setAttribute('aria-label', label(part, o)); return painted(b, o.color);
   })));
 
   function measure(part) {
-    const value = h('span', { class: 'value' });
-    const bars = part.options.map((o) => h('button', { 'aria-pressed': 'false', 'data-id': o.id }));
-    const steps = h('div', { class: 'steps' }, bars);
-    const pick = (e) => { const b = document.elementFromPoint(e.clientX, steps.getBoundingClientRect().top + 4)?.closest('.steps button'); if (b && steps.contains(b)) set({ [part.id]: b.dataset.id }, part.id); };
-    let held = false;
-    steps.addEventListener('pointerdown', (e) => { held = true; steps.setPointerCapture(e.pointerId); pick(e); });
+    const all = part.options, last = Math.max(1, all.length - 1);
+    const at = () => all.findIndex((o) => o.id === look[part.id]);
+    const go = (i) => set({ [part.id]: all[Math.max(0, Math.min(all.length - 1, i))].id }, part.id);
+    const by = (n) => go(at() < 0 ? Math.floor(all.length / 2) : at() + n); // from its natural size: the middle
+    const steps = h('div', { class: 'steps', role: 'slider', tabindex: '0', 'aria-label': part.label, 'aria-valuemin': 1, 'aria-valuemax': all.length },
+      h('div', { class: 'line' }, h('i', { class: 'ticks' }, all.length > 16 ? null : all.map(() => h('b'))), h('i', { class: 'rule' }), h('i', { class: 'fill' }), h('i', { class: 'knob' })));
+    const flow = () => (getComputedStyle(steps).direction === 'rtl' ? -1 : 1);
+    let held = null;
+    const pick = (e) => { const p = (e.clientX - held.left) / held.width; go(Math.round((held.flow < 0 ? 1 - p : p) * last)); };
+    steps.addEventListener('pointerdown', (e) => { const { left, width } = steps.firstChild.getBoundingClientRect(); held = { left, width, flow: flow() }; steps.setPointerCapture(e.pointerId); pick(e); });
     steps.addEventListener('pointermove', (e) => { if (held) pick(e); });
-    for (const end of ['pointerup', 'pointercancel']) steps.addEventListener(end, () => { held = false; });
-    steps.addEventListener('click', (e) => { if (e.detail === 0 && e.target.dataset.id) set({ [part.id]: e.target.dataset.id }, part.id); }); // the keyboard
-    const el = h('div', { class: 'measure' }, h('span', {}, part.label), value, steps, part.bare ? null : h('div', { class: 'ends' }, h('span', {}, part.less || t('less')), h('span', {}, part.more || t('more'))));
-    if (part.none) value.addEventListener('click', () => set({ [part.id]: null }, part.id)); // back to what weight and muscle make
+    for (const end of ['pointerup', 'pointercancel']) steps.addEventListener(end, () => { held = null; });
+    steps.addEventListener('keydown', (e) => {
+      const n = { ArrowRight: flow(), ArrowLeft: -flow(), ArrowUp: 1, ArrowDown: -1 }[e.key];
+      if (n) by(n); else if (e.key === 'Home') go(0); else if (e.key === 'End') go(all.length - 1); else return;
+      e.preventDefault();
+    });
+    const top = h('div', { class: 'top' }, h('span', { class: 'what' }, part.label));
+    const nudge = (n, name, words) => h('button', { class: 'nudge', title: words, 'aria-label': `${part.label}: ${words}`, onclick: () => by(n) }, icon(name));
+    const el = h('div', { class: 'measure' }, top, nudge(-1, 'less', part.less || t('less')), steps, nudge(1, 'more', part.more || t('more')));
+    let shown;
     el.sync = () => {
-      const at = part.options.findIndex((o) => o.id === look[part.id]);
-      value.textContent = at < 0 ? t('natural') : t('step', { n: at + 1, max: part.options.length });
-      bars.forEach((b, i) => { b.toggleAttribute('data-on', i < at); b.setAttribute('aria-pressed', String(i === at)); });
+      const now = at();
+      if (now === shown) return;
+      const words = now < 0 ? t('natural') : t('step', { n: now + 1, max: all.length });
+      const free = part.none && now >= 0; // back to what weight and muscle make
+      if (shown === undefined || free !== (shown >= 0 && part.none)) {
+        if (top.children[1]) top.children[1].remove();
+        top.append(free ? h('button', { class: 'value', title: t('natural'), 'aria-label': `${part.label}: ${t('natural')}`, onclick: () => { set({ [part.id]: null }, part.id); steps.focus({ focusVisible: false }); } }, h('span'), icon('undo')) : h('span', { class: 'value' }, h('span')));
+      }
+      top.children[1].firstChild.textContent = words;
+      steps.setAttribute('aria-valuetext', words);
+      if (now < 0) steps.removeAttribute('aria-valuenow'); else { steps.setAttribute('aria-valuenow', now + 1); Motion.bar(steps, now / last); }
+      el.toggleAttribute('data-natural', now < 0);
+      shown = now;
     };
     el.sync();
     return el;
   }
 
+  // What a part is now: its number or name, and its colour.
+  function worn(c, p) {
+    const o = option(p), col = colour(c, p), dot = o && (p.kind === 'tones' ? o.color : col && option(col)?.color);
+    return [p.kind === 'tones' ? null : o ? label(p, o) : t('none'), dot ? painted(h('i', { class: 'dot' }), dot) : null].filter(Boolean);
+  }
+  // A place with many parts says how many are worn.
+  function summary(c) {
+    const ms = mains(c);
+    if (ms.every((p) => p.kind === 'steps')) return [];
+    if (!c.short && ms.length < 3) return worn(c, ms[0]);
+    return [String(ms.filter((p) => look[p.id] !== undefined).length || t('none'))];
+  }
+
   function show(c, part) {
     const moved = c !== cat;
+    way = cat && catalogue.indexOf(c) < catalogue.indexOf(cat) || !moved && mains(c).indexOf(part) < mains(c).indexOf(tab) ? -1 : 1;
     cat = c;
     const ms = mains(c);
     const stepped = ms.length > 0 && ms.every((p) => p.kind === 'steps');
     tab = part && ms.includes(part) ? part : ms[0];
     tag = null;
-    $('title').textContent = c.label;
-    $('tabs').replaceChildren(...(stepped || ms.length < 2 ? [] : ms.map((p) => h('button', { class: 'chip', role: 'tab', 'aria-selected': String(p === tab), onclick: () => show(c, p) }, p.label))));
+    $('title').firstElementChild.textContent = c.label;
+    if (moved) {
+      const cols = [1, 2, 4].includes(ms.length) ? 2 : 3, empty = -ms.length % cols + cols;
+      const cells = ms.map((p) => {
+        const b = h('button', { role: 'tab', onclick: () => show(c, p) }, h('span', { class: 'what', title: p.label }, p.label), h('span', { class: 'now' }));
+        b.sync = () => { b.setAttribute('aria-selected', String(p === tab)); b.lastChild.replaceChildren(...worn(c, p)); };
+        return b;
+      });
+      const rest = h('i', { class: 'rest' });
+      rest.style.gridColumnStart = `span ${empty}`;
+      $('tabs').replaceChildren(...(stepped || ms.length < 2 ? [] : [grid('', cols, [...cells, ...(empty < cols ? [rest] : [])], 'aria-selected')]));
+    }
+    $('price').hidden = !tab.price || stepped;
+    $('price').textContent = tab.price ? money(tab.price) : '';
     const on = (!stepped && tab.focus) || c.focus || 'face';
     const now = `${on} ${Boolean(c.light)} ${tab.side || 0}`;
     if (moved || now !== focus) tell('focus', { on, light: Boolean(c.light), side: tab.side || 0 });
@@ -179,27 +241,29 @@
     fill(stepped ? ms : null);
     extra = undefined;
     extras(stepped);
-    for (const b of $('rail').children) b.setAttribute('aria-current', String(b.dataset.id === c.id));
     sync();
   }
 
+  // New choices come from the side their name stands at.
+  function swap(el) {
+    if ($('creator').classList.contains('is-open') && !Motion.reduced()) { el.style.setProperty('--dir', way); el.classList.add('m-swap'); }
+    return el;
+  }
   function fill(measures) {
     const box = $('scroll');
     box.scrollTop = 0;
     if (measures) {
       $('chips').replaceChildren();
-      $('count').textContent = '';
-      box.replaceChildren(h('div', { class: 'measures' }, measures.map(measure)));
+      box.replaceChildren(swap(h('div', { class: 'measures' }, measures.map(measure))));
       return;
     }
     const tags = ['young', 'adult', 'old', ...new Set(tab.options.map((o) => o.tag))].filter((x, i, all) => x && all.indexOf(x) === i && tab.options.some((o) => o.tag === x));
     const shown = tab.options.filter((o) => !tag || o.tag === tag);
-    $('chips').replaceChildren(...(tags.length < 2 ? [] : [null, ...tags].map((x) => h('button', { class: 'chip', 'aria-pressed': String(x === tag), onclick: () => { tag = x; fill(null); } },
+    $('chips').replaceChildren(...(tags.length < 2 ? [] : [null, ...tags].map((x) => h('button', { class: 'chip', 'aria-pressed': String(x === tag), onclick: () => { tag = x; fill(null); $('chips').children[[null, ...tags].indexOf(x)].focus({ focusVisible: false }); } },
       x ? t(`tag_${x}`) : t('all'), h('small', {}, String(x ? tab.options.filter((o) => o.tag === x).length : tab.options.length))))));
-    $('count').textContent = String(shown.length);
-    box.replaceChildren(tab.kind === 'tones' ? tones(tab) : h('div', { class: 'tiles' }, tab.none ? tile(tab, null) : null, shown.map((o) => tile(tab, o))));
+    box.replaceChildren(swap(tab.kind === 'tones' ? tones(tab, 6) : grid('tiles', 4, [...(tab.none ? [tile(tab, null)] : []), ...shown.map((o) => tile(tab, o))])));
     const at = box.querySelector('[aria-pressed="true"]');
-    if (at) box.scrollTop = Math.max(0, at.offsetTop - box.offsetTop - box.clientHeight / 2);
+    if (at) box.scrollTop = Math.max(0, at.offsetTop - box.clientHeight / 2);
   }
 
   // Under the tiles: the colours a hair or a beard can have, or those of the style that is worn.
@@ -208,31 +272,19 @@
     const now = col ? col.id : o?.all?.length > 1 ? `${tab.id} ${o.id}` : null;
     if (now === extra) return;
     extra = now;
-    $('extras').replaceChildren(...(col ? [h('div', { class: 'extra' }, h('h3', {}, col.label), tones(col))]
+    $('extras').replaceChildren(...(col ? [h('div', { class: 'extra' }, h('div', { class: 'what' }, col.label), tones(col, 11))]
       : now ? [h('div', { class: 'extra' }, measure({ id: tab.id, label: t('variant'), options: o.all.map((id) => ({ id })), bare: true }))] : []));
   }
 
   function sync() {
-    for (const el of document.querySelectorAll('#scroll button, #scroll .measure, #extras button, #extras .measure')) el.sync?.();
+    for (const el of document.querySelectorAll('#dock .grid, #dock .measure')) el.sync?.();
+    const o = tab && tab.kind !== 'steps' ? option(tab) : null;
+    $('count').textContent = !tab || tab.kind === 'steps' ? '' : o ? t('step', { n: tab.options.indexOf(o) + 1, max: tab.options.length }) : String(tab.options.length);
   }
 
   function paint() {
     if (cat) extras(mains(cat).every((p) => p.kind === 'steps'));
     sync();
-    for (const b of $('rail').children) {
-      const c = catalogue.find((x) => x.id === b.dataset.id);
-      b.toggleAttribute('data-changed', c.parts.some((p) => look[p.id] !== first[p.id]));
-    }
-    const line = (what, value, dot, go) => h('li', {}, h('button', { onclick: go }, h('span', { class: 'what' }, what),
-      h('span', { class: 'value' }, value, dot ? painted(h('i', { class: 'dot' }), dot) : null)));
-    $('chosen').replaceChildren(...catalogue.flatMap((c) => {
-      // Many small places, as tattoos: one line that counts them.
-      if (c.short) { const n = c.parts.filter((p) => look[p.id] !== undefined).length; return [line(c.label, n ? String(n) : t('none'), null, () => show(c))]; }
-      return mains(c).filter((p) => p.kind !== 'steps').map((p) => {
-        const o = option(p), col = colour(c, p);
-        return line(p.label, p.kind === 'tones' ? null : o ? label(p, o) : t('none'), o && (p.kind === 'tones' ? o.color : col && option(col)?.color), () => show(c, p));
-      });
-    }));
     $('undo').disabled = !past.length;
     $('wait').hidden = !waiting;
     $('wait').textContent = t(/color$/.test(waiting ?? '') ? 'coloring' : 'shaping');
@@ -241,11 +293,10 @@
       const total = catalogue.flatMap((c) => c.parts).reduce((sum, p) => sum + (p.price && look[p.id] !== undefined && look[p.id] !== first[p.id] ? p.price : 0), 0);
       const same = JSON.stringify(look) === JSON.stringify(first);
       const button = $('done');
-      if (total) Motion.count(button, total, n => pay.replace('{price}', '$' + n.toLocaleString('en-US')));
-      else {
-        button.targetValue = undefined;
-        button.textContent = same ? ready : t('done');
-      }
+      if (total) {
+        if (!button.firstElementChild) button.replaceChildren(h('span')); // a new one: it counts from this sum
+        Motion.count(button.firstElementChild, total, (n) => pay.replace('{price}', money(n)));
+      } else button.textContent = same ? ready : t('done');
       $('done').onclick = () => (same ? tell('leave', {}) : tell('done', { look }));
     }
   }
@@ -272,6 +323,7 @@
   }
   addEventListener('pointerup', () => before(false));
   addEventListener('blur', () => before(false));
+  addEventListener('keydown', (e) => { if (open && !e.repeat && e.key === 'Escape' && !$('leave').hidden) { e.preventDefault(); tell('leave', {}); } });
   addEventListener('keydown', (e) => { if (open && e.ctrlKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); } });
 
   // ---------------------------------------------------------------- messages
@@ -299,7 +351,15 @@
     applyTheme(m.theme);
     $('who').textContent = m.name || t('title');
     $('sub').textContent = m.sub || '';
-    $('rail').replaceChildren(...catalogue.map((c) => h('button', { 'data-id': c.id, onclick: () => show(c) }, icon(c.icon), c.label)));
+    $('rail').replaceChildren(grid('', 1, catalogue.map((c, i) => {
+      const b = Motion.item(h('button', { 'data-id': c.id, onclick: () => show(c) }, icon(c.icon), h('span', { class: 'what' }, c.label), h('span', { class: 'now' })), i);
+      b.sync = () => {
+        b.setAttribute('aria-current', String(c === cat));
+        b.toggleAttribute('data-changed', c.parts.some((p) => look[p.id] !== first[p.id]));
+        b.lastChild.replaceChildren(...summary(c));
+      };
+      return b;
+    }), 'aria-current'));
     $('tools').replaceChildren(
       h('button', { id: 'undo', onclick: undo }, icon('undo'), t('undo')),
       h('button', { id: 'random', title: t('random'), onclick: (e) => random(e.shiftKey && cat ? [cat] : catalogue.filter((c) => c.random !== false)) }, icon('dice'), t('random')),
@@ -308,9 +368,11 @@
     pay = m.pay || null; ready = m.ready || t('done');
     $('done').onclick = () => tell('done', { look });
     $('leave').hidden = !m.leave; $('leave').textContent = m.leave || ''; $('leave').onclick = () => tell('leave', {});
-    $('hints').replaceChildren(h('span', {}, t('turn'), h('b', {}, t('drag'))), h('span', {}, t('zoom'), h('b', {}, t('wheel'))));
+    const hint = (key, words) => h('span', {}, h('kbd', { class: 'kbd' }, key), words);
+    $('hints').replaceChildren(hint(t('drag'), t('turn')), hint(t('wheel'), t('zoom')), hint('Ctrl Z', t('undo')), m.leave ? hint('Esc', m.leave) : '');
     $('creator').hidden = false;
     open = true;
+    Motion.open(); // before the choices: they scroll to the chosen one
     show(catalogue[0]);
     paint();
   }
@@ -321,7 +383,7 @@
     if (m.action === 'open') start(m);
     else if (m.action === 'note' && open) note(m.text);
     else if (m.action === 'stock') Object.assign(stock, m.parts);
-    else if (m.action === 'close') { open = false; before(false); $('creator').hidden = true; }
+    else if (m.action === 'close') { open = false; before(false); Motion.close(() => { if (!open) $('creator').hidden = true; }); }
     else if (m.action === 'look' && open) {
       if (m.look && typeof m.look === 'object') look = { ...m.look };
       waiting = m.waiting || null;

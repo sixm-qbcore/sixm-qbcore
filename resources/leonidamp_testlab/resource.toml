@@ -1,0 +1,6 @@
+description = "LeonidaMP Test lab: sample trials for the workbench, to copy into your own resource"
+version = "1.0.0"
+dependencies = ["leonidamp_core", "leonidamp_lib", "leonidamp_bridge"]
+server_scripts = ["leonidamp.luau", "lm_compat.luau", "config.luau", "server.luau"]
+# Only useful beside leonidamp_workbench: `start leonidamp_testlab` in the server's window.
+autostart = false

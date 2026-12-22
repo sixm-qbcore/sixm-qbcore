@@ -12,6 +12,9 @@ Personal loans end on storage, recovery, transfer, revocation or restart. When `
 restarts, `leonidamp_jobs` registers its active fleet keys again. The server decides who has a key.
 The driver's game enforces the engine hold and a modified client can ignore it.
 
+Other resources ask `call("leonidamp_keys", "hasKey", source, object)`. It answers true or false with
+the vehicle's id and owner, or nil and `"unknown"` for a vehicle without a key. It changes nothing.
+
 Edit `config.luau` and run `restart leonidamp_keys`. The client needs `car.engine`.
 
 [Documentation](../../../third_party/rp/docs/addons/xel_keys.md)

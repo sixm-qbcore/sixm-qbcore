@@ -1,47 +1,91 @@
-* { margin:0 }
-#tablet { position:fixed; inset:0; margin:auto; width:min(90vw,64rem); height:min(82vh,44rem); background:var(--bg); border-top:4px solid var(--accent); animation:pop var(--dur-3) var(--ease-out) }
-#screen { height:100%; display:flex; flex-direction:column }
-header { display:flex; align-items:center; padding:1.5rem; gap:16px; border-bottom:1px solid var(--line) }
-.count { margin-inline-start:auto; color:var(--muted) }
-button { padding:10px 16px; min-height:40px }
-.time { height:4px; background:var(--line) }
-.time i { display:block; height:100%; background:var(--accent); transform-origin:left; animation:remaining linear forwards }
-.told .time i { animation-play-state:paused }
-@keyframes remaining { to { transform:scaleX(0) } }
-.ask,.end { flex:1; overflow:auto; display:grid; grid-template-columns:32% 1fr; padding:2rem; gap:2rem; align-items:safe center }
-.sign,.score { display:grid; place-items:center; background:var(--surface); aspect-ratio:1 }
-.sign svg { width:58%; fill:none; stroke:var(--fg); stroke-width:5; stroke-linecap:round; stroke-linejoin:round }
-.sign .f { fill:var(--fg); stroke:none }
-.sign .y { fill:var(--surface); stroke:none }
-.sign .r { fill:var(--accent); stroke:none }
-h2 { font-size:1.625rem; line-height:1.12; margin-bottom:20px }
-.answers,.review ul { display:grid; gap:1px; padding:0; background:var(--line) }
-.answer,.review li { display:flex; align-items:center; gap:12px; text-align:start; padding:12px; background:var(--surface); border:0; font:400 max(15px,1rem)/1.3 var(--font-sans); text-transform:none; letter-spacing:0 }
-.answer:enabled:hover,.answer:focus-visible { box-shadow:var(--start); background:var(--raised) }
-.answer b { background:var(--bg); padding:6px 10px; font:italic 700 1.25rem var(--font-display) }
-.answer.good,.go { background:var(--fg); color:var(--bg); box-shadow:var(--edge); opacity:1 }
-.answer.good b { color:var(--fg) }
-.answer.good:after { content:"✓"; margin-inline-start:auto }
-.answer.bad { box-shadow:var(--start); opacity:1 }
-.answer.bad:after { content:"×"; margin-inline-start:auto }
-.road { --car:min(4.5rem,12%); position:relative; display:flex; flex:none; gap:4px; padding:2.5rem 1.5rem 1.5rem }
-.road svg {
-  position:absolute; width:var(--car); bottom:calc(1.5rem + 8px); fill:currentColor;
-  inset-inline-start:calc(1.5rem + (100% - 3rem - var(--car)) * var(--progress,0));
-  transform:scaleX(var(--side)); transition:inset-inline-start var(--dur-3) var(--ease-snap)
-}
-.road i { flex:1; height:5px; background:var(--line-strong) }
-.road .good { background:var(--fg) }
-.road .bad,.road [data-current] { background:var(--accent) }
-.score { align-content:center; font:italic 700 1.5rem var(--font-display); text-transform:uppercase }
-.score strong { font-size:5rem }
-.review li { display:block }
-.review p { color:var(--muted) }
-.go { margin-top:16px }
-/* Keep the answers usable above the road when the tablet is narrow. */
-@media (max-width:540px) {
-  header,.ask,.end { padding:1rem; gap:1rem }
-  .ask,.end { grid-template-columns:minmax(0,1fr); align-content:safe center }
-  .sign { width:6rem; justify-self:center }
-  .score { aspect-ratio:auto; padding:1rem; text-align:center }
+/* ---- The page */
+html{font-size:clamp(12px,min(.8333vw,1.4815vh),32px)}
+body{height:100vh;overflow:hidden;font-size:max(14px,1rem);line-height:1.35;font-variant-numeric:tabular-nums}
+[hidden]{display:none !important}
+h1,h2,p,ul{margin:0;padding:0}
+button{padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
+.btn{height:2.75rem;padding:0 1.25rem;font-size:max(14px,1rem);white-space:nowrap}
+.eyebrow{font-size:max(13px,1rem)}
+.kbd{font-size:max(12px,.8rem)}
+*{scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
+:focus-visible{outline-offset:-2px}
+
+/* ---- The tablet: a head that stays, what is asked, the road */
+#tablet{position:fixed;inset:0}
+#tablet.is-closing{pointer-events:none}
+#screen{position:absolute;inset:0;margin:auto;width:min(94vw,66rem);height:fit-content;max-height:90vh;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto}
+#tablet.is-open #screen{animation:m-pop-in var(--dur-3) var(--ease-out) both}
+#tablet.is-closing #screen{animation:m-drop var(--dur-exit) var(--ease-in) both}
+@keyframes m-drop{to{opacity:0;transform:translateY(var(--rise))}}
+.ui-root.is-open .m-item{animation-delay:calc(var(--delay) + min(var(--i,0),8) * var(--stagger))}
+header{display:flex;align-items:center;gap:1.5rem;padding:1.5rem 2rem}
+.plate{font:italic 800 2.25rem/.95 var(--font-display);text-transform:uppercase;overflow-wrap:anywhere}
+[dir="rtl"] .plate{transform-origin:right}
+.count{margin-inline-start:auto}
+.left{min-width:2.2ch;font:italic 800 2.25rem/1 var(--font-display);text-align:end}
+.leave{flex:none}
+/* Two bars: the red one shows when the other has gone. */
+.time{position:relative;height:6px;background:var(--ink);border-block:1px solid var(--line-strong);overflow:hidden}
+.time i{position:absolute;inset:0;background:var(--fg);transform-origin:left;animation:remaining var(--time) linear both}
+[dir="rtl"] .time i{transform-origin:right}
+.time i::after{content:"";position:absolute;inset:0;background:var(--accent);animation:late var(--time) linear both}
+/* The time left is told in full with less motion too. */
+#screen .time i,#screen .time i::after{animation-duration:var(--time) !important}
+@keyframes remaining{to{transform:scaleX(0)}}
+@keyframes late{0%,75%{opacity:0}76%,100%{opacity:1}}
+.told .time i,.told .time i::after{animation-play-state:paused}
+.ask,.end{display:grid;grid-template-columns:17rem minmax(0,1fr);gap:2.5rem;padding:2rem;min-height:26rem;overflow:auto;align-items:start}
+.sign{display:grid;place-items:center;aspect-ratio:1;background:var(--surface);border:1px solid var(--line-strong);border-bottom:4px solid var(--accent)}
+.sign svg{width:66%;fill:none;stroke:var(--fg);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.sign .f{fill:var(--fg);stroke:none}
+.sign .y{fill:var(--surface);stroke:none}
+.sign .r{fill:var(--accent);stroke:none}
+h2{font:600 max(19px,1.625rem)/1.25 var(--font-sans);text-wrap:balance;margin-bottom:1.5rem}
+
+/* ---- Answers: one mark goes to the one under the hand */
+.answers{position:relative;display:grid;gap:1px;background:var(--line);border:1px solid var(--line-strong)}
+.answer{position:relative;display:grid;grid-template-columns:2.25rem minmax(0,1fr) 1.5rem;align-items:center;gap:1rem;min-height:3.75rem;padding:.625rem 1.25rem .625rem 1rem;background:var(--surface);text-align:start;font-size:max(15px,1.125rem)}
+.answer > *{position:relative;z-index:1}
+.answer b{display:grid;place-items:center;height:2.25rem;background:var(--ink);border:1px solid var(--line-strong);font:italic 800 1.25rem/1 var(--font-display)}
+.answer:disabled{cursor:default;color:var(--muted)}
+.m-select{background:none;border-inline-start-width:4px;outline:1px solid var(--line-strong);outline-offset:-1px;z-index:2}
+.answer:enabled:is(:hover,:focus-visible){background:var(--raised)}
+.answer:focus-visible{outline:none}
+.answer.good{background:var(--fg);color:var(--bg);font-weight:600}
+.answer.good b{background:var(--bg);color:var(--fg)}
+.answer.bad{color:var(--fg);box-shadow:inset 0 0 0 1px var(--accent)}
+.answer.bad b{background:var(--accent);border-color:var(--accent);color:var(--white)}
+.answer svg{width:1.5rem;fill:none;stroke:currentColor;stroke-width:3}
+.answer.bad svg{stroke:var(--accent)}
+.told .m-select{visibility:hidden}
+
+/* ---- The road: one stretch for each question, and how far one has come */
+.road{position:relative;display:flex;gap:4px;padding:2.75rem 2rem 1.5rem;border-top:1px solid var(--line-strong);background:var(--ink)}
+.road i{flex:1;height:6px;background:var(--line-strong)}
+.road .good{background:var(--fg)}
+.road .bad{background:var(--accent)}
+.road [data-current]{outline:1px solid var(--fg)}
+.lane{position:absolute;inset-inline:2rem calc(2rem + 4.25rem);bottom:calc(1.5rem + 9px);transform:translateX(calc(var(--progress,0) * var(--flow,1) * 100%));transition:transform var(--dur-3) var(--ease-out)}
+.lane svg{display:block;width:4.25rem;fill:currentColor}
+[dir="rtl"] .lane{--flow:-1}
+[dir="rtl"] .lane svg{transform:scaleX(-1)}
+
+/* ---- How it went */
+.end{grid-template-columns:19rem minmax(0,1fr);min-height:0}
+.score{padding:1.75rem 1.5rem 1.5rem;background:var(--surface);border:1px solid var(--line-strong);border-inline-start:6px solid var(--accent)}
+.score.good{border-inline-start-color:var(--ok)}
+.score strong{display:flex;align-items:baseline;font:italic 800 7.5rem/.8 var(--font-display);letter-spacing:-.02em;direction:ltr}
+[dir="rtl"] .score strong{justify-content:flex-end}
+.score small{font-size:.4em;color:var(--muted);letter-spacing:0}
+.score p{margin-top:1.5rem;font-size:max(15px,1.125rem);font-weight:600}
+.review h2{font:italic 700 1.5rem/1.1 var(--font-display);text-transform:uppercase;margin-bottom:1rem}
+.review ul{display:grid;gap:1px;list-style:none;background:var(--line);border:1px solid var(--line-strong)}
+.review ul:empty{display:none}
+.review li{padding:.75rem 1rem;background:var(--surface)}
+.review li p{color:var(--muted)}
+.review li strong{font-weight:600}
+.go{margin-top:1.25rem;height:3.25rem;font-size:max(16px,1.25rem)}
+.go .kbd{background:none;border-color:currentColor;font-style:normal;text-transform:none}
+/* A narrow window: the sign and the score stand above. */
+@media (max-width: 700px){header,.ask,.end{padding:1rem;gap:1rem}.ask,.end{grid-template-columns:minmax(0,1fr);min-height:0}.sign{width:6rem}.score strong{font-size:4rem}
 }

@@ -13,10 +13,10 @@ end
 local shared = proxy("leonidamp_lib", {"format", "boundedPair", "int", "trim", "comma",
     "money", "distance", "translate"})
 local client = {"prompt", "blipKinds", "roadHud", "clearScreen", "task", "loadingScreen",
-    "vitals", "voicePulse", "vehicleHud", "worldLabels"}
-local server = {"version", "isReady", "getPlayer", "getPlayerByCitizenId", "getSources",
+    "vitals", "voicePulse", "vehicleHud", "worldLabels", "keeperPose", "keeperAimed"}
+local server = {"version", "isReady", "getPlayer", "getLeaveReason", "getPlayerByCitizenId", "getSources",
     "getItemCount", "hasPermission", "getPlaces", "holdLooks", "vehicleModels",
-    "gesture", "vehicleHud", "dropsAgain", "lmstaff", "audience"}
+    "gesture", "vehicleHud", "dropsAgain", "lmstaff", "stowWeapon", "audience"}
 
 -- Local-only operations. Never serialize functions or turn mutations into public RPCs.
 -- A held player object must still represent the active session.

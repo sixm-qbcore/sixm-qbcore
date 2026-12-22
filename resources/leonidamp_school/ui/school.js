@@ -28,7 +28,7 @@
     fetch(`https://${GetParentResourceName()}/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }).catch(() => {});
   };
 
-  let q = null, verdict = null, result = null, marks = [], answered = false;
+  let q = null, verdict = null, result = null, marks = [], answered = false, open = false, clock;
 
   const car = () => draw('0 0 84 36', [
     ['path', { d: 'M2 25V12l11-1 12-8h19q5 0 8 3l10 8 15 3q5 1 5 6v4H2Z' }],
@@ -37,13 +37,33 @@
     ...[16, 66].map(cx => ['circle', { cx, cy: 27, r: 6, fill: 'var(--bg)', stroke: 'currentColor', 'stroke-width': 4 }]),
   ]);
   const road = (count) => h('div', { class: 'road' },
-    Array.from({ length: count }, (_, i) => h('i', { class: marks[i] === true ? 'good' : marks[i] === false ? 'bad' : '' })),
-    car());
+    Array.from({ length: Math.min(60, Number(count) || 0) }, (_, i) => h('i', { class: marks[i] === true ? 'good' : marks[i] === false ? 'bad' : '' })),
+    h('div', { class: 'lane' }, car()));
   function drive(n, count) {
     const track = screen.querySelector('.road');
     track.querySelectorAll('i').forEach((el, i) => el.toggleAttribute('data-current', i === n));
     // Position by completed answers. The next question starts where the last verdict left the car.
-    track.style.setProperty('--progress', count > 0 ? Math.max(0, Math.min(n / count, 1)) : 0);
+    track.querySelector('.lane').style.setProperty('--progress', count > 0 ? Math.max(0, Math.min(n / count, 1)) : 0);
+  }
+  const sign = (d) => draw('0 0 24 24', [['path', { d }]]);
+
+  function show() {
+    tablet.hidden = false;
+    if (!open) Motion.open();
+    open = true;
+  }
+  function hide() {
+    clearInterval(clock);
+    [q, verdict, result, open] = [null, null, null, false];
+    Motion.close(() => { if (!open) { tablet.hidden = true; screen.replaceChildren(); } });
+  }
+  // The seconds in figures, beside the bar.
+  function count(seconds) {
+    clearInterval(clock);
+    const el = screen.querySelector('.left'), end = performance.now() + seconds * 1000;
+    const tick = () => { const n = Math.max(0, Math.ceil((end - performance.now()) / 1000)); el.textContent = n; if (!n) clearInterval(clock); };
+    clock = setInterval(tick, 1000);
+    tick();
   }
 
   function answer(i) {
@@ -53,36 +73,61 @@
     post('answer', { id: q.id, at: i + 1 });
   }
 
+  // The head and the road stay from question to question; what is asked comes in from the side.
   function drawQuestion() {
     const words = q.words || {}, picture = window.PICTURES && Object.hasOwn(PICTURES, str(q.picture)) ? PICTURES[q.picture] : PICTURES.four;
-    screen.className = verdict ? 'told' : '';
-    screen.replaceChildren(
-      h('header', {}, h('h1', { class:'plate' }, str(words.title)), h('span', { class: 'count' }, str(words.count)), h('button', { class: 'leave', onclick: () => post('leave') }, str(words.leave))),
-      h('div', { class: 'time' }, h('i', { style: `animation-duration:${Math.max(1, Number(q.seconds) || 30)}s` })),
-      h('section', { class: 'ask' },
-        h('div', { class: 'sign' }, draw('0 0 100 100', picture)),
-        h('div', {}, h('h2', {}, str(q.text)),
-          h('div', { class: 'answers' }, list(q.answers).slice(0, 5).map((a, i) => h('button', { class: 'answer', onclick: () => answer(i) }, h('b', {}, 'ABCDE'[i]), h('span', {}, str(a))))))),
-      road(q.count));
-    screen.querySelectorAll('.answer').forEach(Motion.item);
+    const seconds = Math.max(1, Number(q.seconds) || 30), going = open && screen.querySelector('.ask');
+    screen.classList.remove('told');
+    const time = h('div', { class: 'time' }, h('i', { style: `--time:${seconds}s` }));
+    const ask = h('section', { class: going ? 'ask m-swap' : 'ask' },
+      h('div', { class: 'sign' }, draw('0 0 100 100', picture)),
+      h('div', {}, h('h2', { dir: 'auto' }, str(q.text)),
+        h('div', { class: 'answers' }, list(q.answers).slice(0, 5).map((a, i) => h('button', { class: 'answer', onclick: () => answer(i) }, h('b', {}, 'ABCDE'[i]), h('span', { dir: 'auto' }, str(a)))),
+          h('i', { class: 'm-select', hidden: true }))));
+    if (going) {
+      screen.querySelector('.plate span').textContent = str(words.title);
+      screen.querySelector('.count').textContent = str(words.count);
+      screen.querySelector('.leave').textContent = str(words.leave);
+      screen.querySelector('.time').replaceWith(time);
+      screen.querySelector('.ask').replaceWith(ask);
+    } else {
+      screen.replaceChildren(
+        h('header', {}, h('h1', { class: 'plate' }, h('span', {}, str(words.title))), h('span', { class: 'count eyebrow' }, str(words.count)), h('span', { class: 'left', 'aria-hidden': 'true' }), h('button', { class: 'leave btn btn-ghost', onclick: () => post('leave') }, str(words.leave))),
+        time, ask, road(q.count));
+      screen.querySelectorAll('.answer').forEach(Motion.item);
+    }
+    const answers = screen.querySelector('.answers');
+    for (const b of answers.querySelectorAll('.answer')) for (const on of ['pointerenter', 'focus']) b.addEventListener(on, () => {
+      if (b.disabled) return;
+      answers.lastChild.hidden = false;
+      Motion.select(answers, b);
+    });
     drive(q.n - 1, q.count);
+    count(seconds);
   }
   function drawVerdict() {
+    clearInterval(clock);
     screen.classList.add('told');
-    screen.querySelectorAll('.answer').forEach((b, i) => { b.disabled = true; if (i + 1 === verdict.right) b.classList.add('good'); else if (i + 1 === verdict.chosen) b.classList.add('bad'); });
+    screen.querySelectorAll('.answer').forEach((b, i) => {
+      b.disabled = true;
+      if (i + 1 === verdict.right) { b.classList.add('good'); b.append(sign('M3 13l6 6L21 5')); }
+      else if (i + 1 === verdict.chosen) { b.classList.add('bad'); b.append(sign('M5 5l14 14M19 5L5 19')); Motion.flash(b, 'm-error'); }
+    });
     screen.querySelectorAll('.road i')[q.n - 1]?.classList.add(marks[q.n - 1] ? 'good' : 'bad');
     drive(q.n, q.count);
   }
   function drawResult() {
+    clearInterval(clock);
     const words = result.words || {}, wrong = list(result.wrong);
-    screen.className = '';
+    screen.classList.remove('told');
     screen.replaceChildren(
-      h('header', {}, h('h1', { class:'plate' }, str(words.title))),
-      h('section', { class: 'end' },
-        h('div', { class: result.passed ? 'score good' : 'score' }, h('strong', {}, `${Number(result.right) || 0}/${Number(result.count) || 0}`), h('span', {}, str(words.verdict))),
+      h('header', {}, h('h1', { class: 'plate' }, h('span', {}, str(words.title)))),
+      h('div', { class: 'time' }),
+      h('section', { class: open ? 'end m-swap' : 'end' },
+        h('div', { class: result.passed ? 'score good' : 'score' }, h('strong', {}, String(Number(result.right) || 0), h('small', {}, `/${Number(result.count) || 0}`)), h('p', { dir: 'auto' }, str(words.verdict))),
         h('div', { class: 'review' }, h('h2', {}, str(wrong.length ? words.review : words.perfect)),
-          h('ul', {}, wrong.map((w) => h('li', {}, h('p', {}, str(w[0])), h('strong', {}, str(w[1]))))),
-          h('button', { class: 'go', onclick: () => post('leave') }, str(words.done)))),
+          h('ul', {}, wrong.map((w) => h('li', {}, h('p', { dir: 'auto' }, str(w[0])), h('strong', {}, str(w[1]))))),
+          h('button', { class: 'go btn btn-primary', onclick: () => post('leave') }, str(words.done), h('span', { class: 'kbd' }, 'Enter')))),
       road(result.count));
     drive(result.count, result.count);
   }
@@ -92,15 +137,15 @@
     if (!m || typeof m !== 'object') return;
     if (m.question) {
       if (m.question.n === 1) marks = [];
-      [q, verdict, result, answered] = [m.question, null, null, false]; tablet.hidden = false; drawQuestion();
+      [q, verdict, result, answered] = [m.question, null, null, false]; drawQuestion(); show();
     } else if (m.verdict && q) {
       verdict = m.verdict; marks[q.n - 1] = verdict.right === verdict.chosen; drawVerdict();
     } else if (m.result) {
-      [result, q] = [m.result, null]; tablet.hidden = false; drawResult();
-    } else if (m.close) { [q, verdict, result] = [null, null, null]; tablet.hidden = true; screen.replaceChildren(); }
+      [result, q] = [m.result, null]; drawResult(); show();
+    } else if (m.close) hide();
   });
   addEventListener('keydown', (e) => {
-    if (tablet.hidden || e.repeat) return;
+    if (!open || e.repeat) return;
     const k = e.key.toLowerCase();
     if (q) {
       const i = 'abcde'.includes(k) && k.length === 1 ? 'abcde'.indexOf(k) : /^[1-5]$/.test(k) ? Number(k) - 1 : -1;

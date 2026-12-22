@@ -1,0 +1,5 @@
+description = "LeonidaMP Heists: corner stores, pawnbrokers, jewellers and bank branches, decided on the server"
+version = "1.0.0"
+dependencies = ["leonidamp_core", "leonidamp_lib", "leonidamp_bridge"]
+server_scripts = ["leonidamp.luau", "lm_compat.luau", "config.luau", "rules.luau", "loot.luau", "server.luau", "buyer.luau"]
+client_scripts = ["leonidamp.luau", "lm_compat.luau", "client.luau"]
