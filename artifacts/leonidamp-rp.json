@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "id": "leonidamp-rp",
+  "name": "LeonidaMP RP",
+  "version": "0.4.3",
+  "author": "LeonidaMP",
+  "description": "Install LeonidaMP roleplay with 32 slots, character creation, jobs, LeonidaOS with adjustable phone and icon sizes, vehicles and the LeonidaMP Staff panel (/staff). Use an empty server-data folder.",
+  "recommended": true,
+  "licenses": [
+    { "name": "LeonidaMP server", "spdx": "GPL-3.0-or-later" },
+    { "name": "LeonidaMP RP resources", "spdx": "LGPL-3.0-or-later" },
+    { "name": "LeonidaMP Staff and core bridge", "spdx": "AGPL-3.0-or-later" }
+  ],
+  "variables": [
+    {
+      "name": "sv_license_key",
+      "kind": "secret",
+      "label": "LeonidaMP server key",
+      "description": "Get a key from https://sixm.run/keymaster. Keep it private.",
+      "required": true
+    },
+    {
+      "name": "sixm_join_code",
+      "kind": "text",
+      "label": "Join code",
+      "description": "Use 4 to 12 lowercase letters or digits, or leave blank for automatic assignment."
+    }
+  ],
+  "tasks": [
+    {
+      "action": "write_file",
+      "dest": "server.toml",
+      "content": "who = \"everyone\"\nbind = \"0.0.0.0:30120\"\nmax_players = 32\nsame_build = true\nhide_cash = true\nwanted = false\ncops = false\nempty_world = true\nresources = \"resources\"\nkey = \"leonidamp-server.key\"\nupdate_resources = false\n\n[empty_world_parts]\nhide_cash = true\nhide_map_icons = true\nhide_map_tabs = true\nhide_story_feeds = true\nblock_weapon_wheel = false\nblock_phone = true\nblock_shops = true\nunlimited_stamina = false\ndisable_focus = false\nunlock_doors = false\nblock_atms = true\nblock_rentals = false\nblock_car_storage = false\nblock_lockon = false\nblock_world_systems = false\nblock_personal_vehicles = false\n\n[fluxer]\nrequired = false\n\n[console]\ncars = \"admin\"\npeople = \"admin\"\nmoves = \"admin\"\ncode = \"off\"\ntests = \"off\"\n\n[list]\nname = \"LeonidaMP\"\nicon = \"resources/leonidamp_core/ui/leonidamp.png\"\nstory = false\n\n[convars]\nsixm_website = \"https://sixm.run\"\nsixm_server_key = \"{{cfg_inner:sv_license_key}}\"\nsixm_join_code = \"{{cfg_inner:sixm_join_code}}\"\nsixm_require_login = \"0\"\nsixm_webhook = \"\"\n"
+    },
+    {
+      "action": "write_file",
+      "dest": "admins.txt",
+      "content": "",
+      "append": true
+    },
+    {
+      "action": "copy_bundled",
+      "from": "leonidamp-installed.json",
+      "dest": "leonidamp-installed.json"
+    }
+  ]
+}

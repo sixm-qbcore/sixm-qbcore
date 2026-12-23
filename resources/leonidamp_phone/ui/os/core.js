@@ -290,8 +290,8 @@ const OS = (() => {
     const was = state.form;
     if (was !== form) for (const run of running.values()) for (const t of run.stack) if (t.el.isConnected) (t.spots ??= {})[was] = t.body.scrollTop;
     state.form = form; html.dataset.form = form; screenEl.dataset.f = form; // the picture on a turning leaf keeps its own
-    size(device, form); size(screenEl, form);
-    fit();
+    if (!leafing) size(device, form); // while it turns there is room for both halves
+    size(screenEl, form); fit();
     if (was !== form || !running.size) {
       sides();
       // Where a list was in this form before: open, it may have been too short to scroll.
@@ -331,16 +331,16 @@ const OS = (() => {
     if (!quiet && pref('open') !== !!open_) keep('os', 'open', !!open_);
     if (leafing) { if (leafing.to !== to) leafing.back(); return leafing.done; }
     if (state.form === to) return Promise.resolve();
-    OS.keyboard?.hide();
+    OS.keyboard?.hide(); if (carry?.held) hand.end(); // what is in the hand is let go first
     if (reduced() || !state.open) { setForm(to); fire('folded', to); return Promise.resolve(); }
-    const mark = document.activeElement, first = still();
+    cool(); const mark = document.activeElement, first = still();
     const leaf = el('leaf'), face = el('leaf-face'), rear = el('leaf-back'), base = el('leaf-base'), shade = el('leaf-shade');
     leaf.append(face, rear); (open_ ? face : rear).append(first);
     device.classList.add('turning', open_ ? 'opening' : 'closing');
-    size(device, 'open');
+    hop?.finish(); size(device, 'open'); place('open');
     device.append(base, leaf, shade); first.scrolls();
-    const s1 = state.dir === 'rtl' ? 1 : -1, over = `rotateY(${180 * s1}deg)`, time = { duration: TURN, easing: 'cubic-bezier(.5,.04,.16,1)', fill: 'both' };
-    const moves = [leaf.animate(open_ ? [{ transform: 'rotateY(0deg)' }, { transform: over }] : [{ transform: over }, { transform: 'rotateY(0deg)' }], time), shade.animate(open_ ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 0.7 }], { ...time, easing: open_ ? 'cubic-bezier(.3,0,.4,1)' : 'ease-in' })];
+    const over = 'rotateY(-180deg)', time = { duration: TURN, easing: 'cubic-bezier(.5,.04,.16,1)', fill: 'both' };
+    const moves = [leaf.animate(open_ ? [{ transform: 'rotateY(0deg)' }, { transform: over }] : [{ transform: over }, { transform: 'rotateY(0deg)' }], time), shade.animate(open_ ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 0.7 }], { ...time, easing: open_ ? 'cubic-bezier(.3,0,.4,1)' : 'ease-in' }), device.animate(way(open_), time)];
     OS.sound?.(open_ ? 'unlock' : 'lock');
     let worked = false, done;
     // Everything that costs time, once the leaf is on its way.
@@ -348,7 +348,7 @@ const OS = (() => {
       if (worked) return;
       worked = true;
       if (!open_) { const right = still(); base.append(right); device.classList.add('based'); right.scrolls(); /* seen first: what isn't laid out can't scroll */ }
-      setForm(to); size(device, 'open');
+      setForm(to);
       if (open_) device.classList.add('based');
     };
     // The other side of the leaf, just before it is seen: what an app had to ask for has come by then.
@@ -362,14 +362,14 @@ const OS = (() => {
       const form = leafing.to;
       leafing = null;
       for (const m of moves) { m.onfinish = null; }
-      if (state.form !== form) setForm(form); else size(device, form);
+      if (state.form !== form) setForm(form); else { size(device, form); fit(); }
       device.classList.remove('turning', 'opening', 'closing', 'based');
       for (const m of moves) m.cancel();
       leaf.remove(); base.remove(); shade.remove();
       if (mark?.isConnected && mark !== document.body && mark.tagName !== 'BUTTON') mark.focus({ preventScroll: true });
       fire('folded', form); OS.focus?.keep(); done();
     };
-    leafing = { to, done: new Promise((f) => { done = f; }), end, back() { this.to = this.to === 'open' ? 'cover' : 'open'; for (const m of moves) m.reverse(); } };
+    leafing = { to, done: new Promise((f) => { done = f; }), end, back() { this.to = this.to === 'open' ? 'cover' : 'open'; for (const m of moves) m.reverse(); }, moved: () => moves[2].effect.setKeyframes(way(open_)) };
     const mine = leafing;
     moves[0].onfinish = end;
     requestAnimationFrame(() => setTimeout(() => { if (leafing === mine) work(); }, 0));
@@ -559,11 +559,11 @@ const OS = (() => {
     for (const k of Object.keys(state.kept)) if (Array.isArray(state.kept[k])) state.kept[k] = {};
     if (s.notices) state.notices = arr(s.notices);
     html.lang = state.lang; html.dir = state.dir;
-    look(); fire('state');
+    look(true); fire('state');
   }
-  const LOOK = { theme: 'dark', wall: 'leonida', accent: null, clock: 'bold', lock: true, dnd: false, sounds: true, open: false, icons: 'theme', motion: null, size: 1, side: 'right', bright: 1, text: 1, off: {} };
+  const LOOK = { theme: 'dark', wall: 'leonida', accent: null, clock: 'bold', lock: true, dnd: false, sounds: true, open: false, icons: 'theme', motion: null, size: 1, tile: 1, side: 'right', x: null, y: null, bright: 1, text: 1, off: {} };
   const pref = (k) => state.kept.os?.[k] ?? state.config[k] ?? LOOK[k];
-  function look() {
+  function look(glide) {
     html.dataset.theme = pref('theme') === 'auto' ? (state.world.hour >= 7 && state.world.hour < 19 ? 'light' : 'dark') : pref('theme');
     html.dataset.motion = pref('motion') ?? state.motion ?? 'full';
     html.dataset.side = pref('side');
@@ -571,20 +571,122 @@ const OS = (() => {
     if (a) html.style.setProperty('--accent', a); else html.style.removeProperty('--accent');
     html.style.setProperty('--bright', pref('bright'));
     html.style.setProperty('--type', pref('text'));
-    fit(); fire('look');
+    tiles();
+    fit(glide); fire('look');
   }
-  // One scale for closed and open, so that nothing jumps when it folds.
-  function fit() {
-    if (state.inHand) { device.style.zoom = ''; return; }
-    device.style.zoom = Math.max(0.45, Math.min((innerHeight * 0.746) / 768, (innerWidth * 0.62) / 1080) * Math.min(1.25, Math.max(0.7, pref('size')))).toFixed(4);
+  // ---- size and place. One scale for closed and open, so that nothing jumps when it folds. x and y are parts of the free room,
+  // 0 at the left and the top: so the place holds in every window, and the open phone lies as far to a side as the closed one.
+  const RIM = 24, MX = 34, MY = 26, NEAR = 16; // the frame, the margins at the sides and above, and how near an edge draws (in the window's pixels)
+  let trying = null, at = { z: 1, left: 0, top: 0, w: 0, h: 0 }, hop = null;
+  const wish = (k, lo, hi) => { const v = trying && k in trying ? trying[k] ?? state.config[k] ?? LOOK[k] : pref(k), n = v === null || v === '' ? NaN : Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : null; };
+  const spot = () => ({ x: wish('x', 0, 1) ?? { left: 0, middle: 0.5 }[pref('side')] ?? 1, y: wish('y', 0, 1) ?? 1 });
+  // 56 % of the window's height closed; in a small window as much as reading needs (at 720 it just clears the ID line of the HUD); and always whole, open too, with the fold key beside it.
+  const zoom = () => Math.min(Math.max(0.65, Math.min((innerHeight * 0.56) / 768, (innerWidth * 0.62) / 1080)) * (wish('size', 0.75, 1.35) ?? 1), innerHeight / (768 + 2 * MY), innerWidth / (1080 + 2 * MX + 32));
+  function box(form, z) { const { x, y } = spot(), w = (SIZE[form][0] + RIM) * z, h = (SIZE[form][1] + RIM) * z, rx = innerWidth - w - 2 * MX * z, ry = innerHeight - h - 2 * MY * z; return { z, w, h, rx, ry, left: Math.round(MX * z + x * rx), top: Math.round(MY * z + y * ry) }; }
+  function place(form) {
+    const z = +zoom().toFixed(4), s = device.style;
+    s.zoom = z;
+    if (form === 'tall') { s.left = s.top = ''; return; }
+    at = box(form, z);
+    s.left = `${at.left / z}px`; s.top = `${at.top / z}px`;
+    s.perspectiveOrigin = `50% ${(10 + spot().y * 80).toFixed(1)}%`; // seen from the side of the near edge: there the turning leaf doesn't grow out of the window
+    device.dataset.key = spot().x < 0.5 ? 'right' : 'left'; // the fold key lies where there is more room
   }
-  addEventListener('resize', fit);
-  // The first fold after loading would pay for compiling: a picture is taken once while nothing is going on.
-  let warmed = false;
-  const warm = () => { if (warmed) return; warmed = true; (window.requestIdleCallback ?? ((f) => setTimeout(f, 800)))(() => { if (state.open && !leafing) safe(still); }, { timeout: 3000 }); };
+  // While it turns the device has the size and the place of the open phone; from where the closed one lies it slides there and back,
+  // a little ahead of the leaf (sin), so that at the edge of the window the leaf has its room when it comes over.
+  const way = (open_) => { const from = (box('cover', at.z).left - at.left) / at.z - 544, list = Array.from({ length: 13 }, (_, i) => ({ translate: `${(from * (1 - Math.sin((i / 12) * Math.PI / 2))).toFixed(2)}px` })); return open_ ? list : list.reverse(); };
+  function fit(glide) {
+    if (state.inHand) { hop?.cancel(); for (const k of ['zoom', 'left', 'top', 'translate']) device.style[k] = ''; return; }
+    const was = at, cs = glide === true && !carry?.held ? getComputedStyle(device) : null, [tx, ty] = cs ? cs.translate.split(' ').map((v) => parseFloat(v) || 0) : [], big = (parseFloat(cs?.scale) || 1) * (was.z / zoom()); // translate: none, "x" or "x y"
+    place(leafing ? 'open' : state.form);
+    if (leafing) { if (at.z !== was.z || at.left !== was.left) leafing.moved(); return; }
+    if (!cs || !state.open || state.form === 'tall' || reduced() || (at.left === was.left && at.top === was.top && Math.abs(big - 1) < 0.001 && !tx && !ty)) return;
+    const from = (side, room, d = 0) => `${d * (was.z / at.z) + (was[side] + was[room] / 2 - at[side] - at[room] / 2) / at.z}px`; // from middle to middle
+    hop?.cancel();
+    hop = device.animate([{ translate: `${from('left', 'w', tx)} ${from('top', 'h', ty)}`, scale: big }, { translate: '0px 0px', scale: 1 }], { duration: 260, easing: EASE.out });
+  }
+  addEventListener('resize', () => fit());
+  const tiles = () => html.style.setProperty('--tile', wish('tile', 0.8, 1.25) ?? 1);
+  // Shows {size, tile, x, y} at once and keeps nothing; without anything, what is kept is shown again.
+  function tryLook(v) { trying = v ? { ...trying, ...v } : null; tiles(); if (!v || 'size' in v || 'x' in v || 'y' in v) fit(); }
+  const drop = (...keys) => { if (!trying) return; for (const k of keys) delete trying[k]; if (!Object.keys(trying).length) trying = null; };
+
+  // Moving the phone by hand: a dark layer over the screen, and the phone follows the pointer or the arrow keys.
+  let carry = null;
+  function carrying() {
+    if (carry) return carry.done;
+    if (state.inHand || !state.open || state.locked) return Promise.resolve(false);
+    leafing?.end(); OS.keyboard?.hide(); document.activeElement?.blur(); OS.closeOver?.();
+    const { h, icon } = OS.kit, button = (k, cls, run) => h('button', { class: `btn ${cls}`, type: 'button', 'data-k': k, onclick: run }, say('os', k));
+    const veil = h('section', { id: 'carry', 'data-layer': '65', 'aria-label': say('os', 'arrange') }, h('div', { class: 'carry-box' }, icon('place'), h('b', {}, say('os', 'arrange')), h('p', {}, say('os', 'arrange.hint')), h('div', { class: 'carry-bs' }, button('arrange.reset', '', () => { trying = { ...trying, x: null, y: null }; fit(true); }), button('done', 'main', () => end(true)))));
+    let give;
+    const end = (kept_) => {
+      if (!carry) return;
+      const { x = null, y = null } = trying ?? {}, moved = !!trying && ('x' in trying || 'y' in trying);
+      carry = null; drop('x', 'y'); device.style.translate = '';
+      if (kept_ && moved) { keep('os', 'x', x); keep('os', 'y', y); }
+      look(true);
+      screenEl.classList.remove('arranging'); veil.removeAttribute('data-layer'); veil.classList.add('leaving');
+      move(veil, { opacity: '0' }, { ms: 180 }).then(() => veil.remove());
+      OS.focus?.last(); pageSays(); give(!!kept_);
+    };
+    // By keys: a step at a time, and the middle isn't stepped over.
+    const step = (dx, dy) => {
+      const now_ = spot(), next = (v, d, room) => { if (!d || room <= 0) return v; const n = Math.min(1, Math.max(0, v + d / room)); return +((v - 0.5) * (n - 0.5) < 0 ? 0.5 : n).toFixed(4); };
+      trying = { ...trying, x: next(now_.x, dx, at.rx), y: next(now_.y, dy, at.ry) }; fit(true);
+    };
+    carry = { done: new Promise((f) => { give = f; }), end, key(d, fine) {
+      const n = fine ? 4 : 28, to = { left: [-n, 0], right: [n, 0], up: [0, -n], down: [0, n] }[d];
+      if (to) { if (!leafing && !carry.held) step(...to); } else if (d === 'enter') end(true); else end(false);
+    } };
+    drag(veil, hand); screenEl.append(veil); screenEl.classList.add('arranging');
+    move(veil, { opacity: '1' }, { from: { opacity: '0' }, ms: 200 });
+    OS.focus?.first(); pageSays();
+    return carry.done;
+  }
+  // Under the hand it moves by transform alone; let go, it lies there.
+  const hand = {
+    start: (e) => { if (!carry || leafing || e.target.closest('button')) return false; carry.held = { k: scale(), ...spot() }; hop?.finish(); },
+    move: (dx, dy) => {
+      const g = carry?.held; if (!g || leafing) return;
+      // Near an edge or the middle it goes there by itself.
+      const go = (from, d, room) => { if (room <= 0) return from; const v = Math.min(1, Math.max(0, from + (d * g.k) / room)), near = [0, 0.5, 1].find((s) => Math.abs(v - s) * room < NEAR); return +(near ?? v).toFixed(4); };
+      if (!g.to) trying = { ...trying, x: g.x, y: g.y }; // news from the server doesn't pull it out of the hand
+      g.to = { x: go(g.x, dx, at.rx), y: go(g.y, dy, at.ry) };
+      device.style.translate = `${((g.to.x - g.x) * at.rx) / at.z}px ${((g.to.y - g.y) * at.ry) / at.z}px`;
+    },
+    end: (dx, dy, vx, vy, went) => { if (went) hand.move(dx, dy); const g = carry?.held; device.style.translate = ''; if (!g) return; carry.held = null; if (g.to) { trying = { ...trying, ...g.to }; fit(); } },
+  };
+  drag($('frame'), hand);
+  addEventListener('keydown', (e) => {
+    if (!carry || OS.focus?.mine?.() === false) return; // in a call the game's side reads the keys and sends them as nav
+    const d = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'enter', ' ': 'enter', Escape: 'back', Backspace: 'back' }[e.key];
+    if (!d) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (e.repeat && (d === 'enter' || d === 'back')) return; // the key that began this may still be down
+    carry.key(d, e.shiftKey);
+  }, true);
+
+  // The first fold after loading would pay for compiling: once, while the phone lies still, a picture is taken, and the frame is painted
+  // clipped as it is in the turn, closed and open, too faint to be seen: what draws its shadow and its metal is ready then.
+  let warmed = false, soon = 0, faint = [];
+  const cool = () => { clearTimeout(soon); for (const f of faint.splice(0)) f.remove(); };
+  const warm = () => {
+    if (warmed) return;
+    cool();
+    soon = setTimeout(() => (window.requestIdleCallback ?? ((f) => setTimeout(f, 100)))(() => {
+      if (warmed || !state.open || state.inHand || reduced()) return;
+      if (leafing || device._move || hop?.playState === 'running') return warm();
+      warmed = true; safe(still);
+      faint = ['frame', 'frame open'].map((c) => { const f = el('warm'); f.append(el(c)); return f; });
+      const other = state.form === 'open' ? 'cover' : 'open', wall = el('warm-wall'); // the other form's wallpaper is read from its file then too
+      size(wall, other); safe(OS.shell?.paint, wall, pref('wall'), other); faint[0].append(wall); device.append(...faint); soon = setTimeout(cool, 400);
+    }, { timeout: 3000 }), 700);
+  };
   let leaving = 0;
+  const edge = (n) => `${spot().y < 0.4 ? -n : n}%`; // it comes and goes over the edge that is near
   function show(d) {
-    leafing?.end();
+    leafing?.end(); carry?.end(false); cool();
     clearTimeout(leaving);
     state.inHand = d.inhand === true;
     html.toggleAttribute('data-hand', state.inHand);
@@ -594,7 +696,7 @@ const OS = (() => {
     state.open = true; device.hidden = false;
     said = '';
     if (!was) {
-      if (!state.inHand) move(device, { transform: 'translate(0,0)', opacity: '1' }, { from: { transform: 'translateY(60%) scale(.96)', opacity: '0' }, ms: 520 });
+      if (!state.inHand) move(device, { transform: 'translate(0,0)', opacity: '1' }, { from: { transform: `translateY(${edge(60)}) scale(.96)`, opacity: '0' }, ms: 520 });
       else { device.style.transform = ''; device.style.opacity = ''; }
       // With a passcode it is asked for each time, whatever brings the phone out; a call is answered from the island all the same.
       state.locked = !!Number(state.account?.locked) || (pref('lock') !== false && !d.app && !state.call);
@@ -605,23 +707,23 @@ const OS = (() => {
   }
   function away() {
     if (!state.open) return;
-    leafing?.end();
+    leafing?.end(); cool();
     state.open = false;
     OS.keyboard?.hide(); document.activeElement?.blur(); OS.closeOver?.();
     fire('shut');
     if (state.inHand || reduced()) { device.hidden = true; return; }
-    move(device, { transform: 'translateY(50%) scale(.97)', opacity: '0' }, { ms: 240, ease: EASE.in });
+    move(device, { transform: `translateY(${edge(50)}) scale(.97)`, opacity: '0' }, { ms: 240, ease: EASE.in });
     leaving = setTimeout(() => { if (!state.open) device.hidden = true; }, 240);
   }
-  function reset() { leafing?.end(); for (const t of saves.values()) clearTimeout(t); saves.clear(); for (const id of [...running.keys()]) quit(id); front = null; pair = null; vis = []; state.after = null; Object.assign(state, { account: null, locked: false, me: {}, kept: {}, badges: {}, notices: [], call: null }); pics.clear(); fire('reset'); }
+  function reset() { leafing?.end(); carry?.end(false); tryLook(); for (const t of saves.values()) clearTimeout(t); saves.clear(); for (const id of [...running.keys()]) quit(id); front = null; pair = null; vis = []; state.after = null; Object.assign(state, { account: null, locked: false, me: {}, kept: {}, badges: {}, notices: [], call: null }); pics.clear(); fire('reset'); }
 
   const actions = {
     open: show, close: away, reset, state: merge, part, extra: (d) => fire('extra', d),
-    kept: (d) => { if (saves.has(d.app)) return; state.kept[d.app] = Array.isArray(d.data) ? {} : d.data; if (d.app === 'os') look(); fire('kept', d.app); },
+    kept: (d) => { if (saves.has(d.app)) return; state.kept[d.app] = Array.isArray(d.data) ? {} : d.data; if (d.app === 'os') look(true); fire('kept', d.app); },
     push: (d) => { if (d.app === 'os' && d.event === 'badge') setBadge(d.data.app, d.data.n); if (d.app === 'os' && d.event === 'patch') merge(d.data); fire(`push:${d.app}:${d.event}`, d.data); fire('push', d); },
     notice: (d) => OS.notify?.(d), island: (d) => (d.spec ? OS.island?.show({ ...d.spec, id: d.id }) : OS.island?.hide(d.id)),
     app: (d) => open(d.app, d.params), ext: (d) => fire('ext', d),
-    nav: (d) => OS.focus?.nav(d), pad: (d) => OS.focus?.pad(d), scroll: (d) => OS.focus?.scroll(d), typed: (d) => OS.focus?.typed(d.text), device: (d) => { html.dataset.device = d; },
+    nav: (d) => (carry ? carry.key(d) : OS.focus?.nav(d)), pad: (d) => OS.focus?.pad(d), scroll: (d) => OS.focus?.scroll(d), typed: (d) => OS.focus?.typed(d.text), device: (d) => { html.dataset.device = d; },
   };
   addEventListener('message', ({ data }) => { if (data && typeof data === 'object' && Object.hasOwn(actions, data.action)) safe(actions[data.action], data.data ?? {}); });
 
@@ -651,7 +753,7 @@ const OS = (() => {
   const ago = (t) => { const d = now() - t; if (d < 60) return say('os', 'now'); if (d < 3600) return say('os', 'minutes', { n: Math.floor(d / 60) }); if (d < 43200) return say('os', 'hours', { n: Math.floor(d / 3600) }); return d < 6 * 86400 ? time(t, { weekday: 'short' }) : time(t, { day: 'numeric', month: 'short' }); };
 
   return { state, on, fire, now, app, apps, running, shown, appName, badge, setBadge, open: (id, params, from) => open(id, params, from), go: (id, params) => open(id, params), home, back, quit, shut,
-    ask, post, game: (what, data = {}) => post('game', { what, ...data }), picture, forgetPicture: (id) => { for (const k of [...pics.keys()]) if (k.endsWith(`:${id}`)) pics.delete(k); }, keep, pref, setPref: (k, v) => { keep('os', k, v); look(); },
+    ask, post, game: (what, data = {}) => post('game', { what, ...data }), picture, forgetPicture: (id) => { for (const k of [...pics.keys()]) if (k.endsWith(`:${id}`)) pics.delete(k); }, keep, pref, setPref: (k, v) => { drop(k); keep('os', k, v); look(true); }, tryLook, arrange: carrying, arranging: (go) => { if (go === false) carry?.end(false); return !!carry; },
     say: (k, f) => say('os', k, f), sayIn: say, addWords, why, move, EASE, spring, reduced, drag, scale, gestures, money, time, ago, until, cityTime, arr, safe, front: () => front, pair: () => pair, fold, setForm, beside, alone, join, joined, wide: () => state.form === 'open', pageSays, look, screen: screenEl, device,
     sound: (name) => { if (pref('sounds') && !pref('dnd')) post('game', { what: 'sound', name }); } };
 })();

@@ -30,7 +30,8 @@ Optional, each for its own app, which isn't shown without it: `voice` (calls), `
 | `days` | Messages, chirps and chats are deleted after so many days (30) |
 | `transfer` | Most in one payment from the phone (250000) |
 | `share` | Metres to somebody who gets your number (4) |
-| `look.theme`, `look.wall`, `look.side` | What a new phone looks like: `"dark"`, `"light"` or `"auto"`; the wallpaper (`leonida`, `dusk`, `ocean`, `mangrove`, `neon`, `storm`, `sand`, `graphite`, `aurora` and more); the side of the screen. Players change it in Settings |
+| `look.theme`, `look.wall`, `look.side` | What a new phone looks like: `"dark"`, `"light"` or `"auto"`; the wallpaper (`leonida`, `dusk`, `ocean`, `mangrove`, `neon`, `storm`, `sand`, `graphite`, `aurora` and more); the side of the screen: `"left"`, `"middle"` or `"right"`. Players change it in Settings |
+| `look.size`, `look.tile` | How big a new phone is, 0.75 to 1.35, and its icons, 0.8 to 1.25 (both 1). A player's own choice in Settings > Size and position comes before it |
 | `show` | `"game"`: beside the game, with the mouse. `"hand"`: the screen of the phone in the character's hand. Players may choose |
 | `off` | Apps nobody gets, by id: `{ "chirps", "serpent" }` |
 
@@ -59,7 +60,11 @@ Everyone may use them. You need a phone in your pockets, and you can't be down o
 
 ## Key bindings
 
-The core's M key takes the phone out and puts it away; its F1 menu has the phone and several apps. While it is out: arrows and Enter, Backspace for back, Escape for back and away, or the mouse. The key at the side of the phone folds it. Controller: D-pad, A, B for back, X home, Y notices, LB and RB for the tab beside, right stick scrolls.
+The core's M key takes the phone out and puts it away; its F1 menu has the phone and several apps. While it is out: arrows and Enter, Backspace for back, Escape for back and away, or the mouse. The key at the side of the phone folds it. While the phone is used the character and the camera hold still. During a call they do too, and push-to-talk works. A driver keeps the steering, gas, brake, handbrake, horn and the way out of the car, but not the camera; passengers hold still. While you type, every key is the phone's: no push-to-talk, and a car you drive rolls on without gas, brake or steering. Controller: D-pad, A, B for back, X home, Y notices, LB and RB for the tab beside, or to scroll where there are no tabs. At the wheel X, Y, LB and RB are the car's. The right stick scrolls during a call, at the wheel and with the phone in the hand; otherwise lists move with the D-pad.
+
+## Size and position
+
+Settings > Size and position has the size of the phone, the size of its icons and where it lies on the screen. They are kept for each character. Closed and open it always stays inside the window.
 
 ## Exports
 
@@ -101,6 +106,7 @@ One account for each character, made at the first start or later: an @handle nob
 
 - "You need a phone and must be free to use it.": no phone item, or the character is down or in handcuffs.
 - "Phone storage unavailable.": the database didn't answer. The console says why after `phone database:`.
+- The phone is too big or too small, or in the way: Settings > Size and position. For everybody who hasn't chosen: `look.size`, `look.tile` and `look.side` in `config.luau`.
 - An app is missing: its partner resource doesn't run, `off` names it, or the player switched it off in Settings > Apps.
 - The phone in the hand doesn't show the page: that game can't do it; set it back to "Beside the game" in Settings > Display.
 

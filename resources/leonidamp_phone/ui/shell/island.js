@@ -5,7 +5,7 @@
 'use strict';
 OS.island = (() => {
   const K = OS.kit, { h, s, icon } = K, state = OS.state, root = document.getElementById('island');
-  const REST = 48, WIDE = 134, PIECE = 84, SPLIT = 106, CARD = 496;
+  const REST = 40, WIDE = 116, PIECE = 84, SPLIT = 94, CARD = 472, HIGH = 26, ASIDE = -18; // ASIDE: the pill makes room for the second one's dot
   const slotL = h('span', { class: 'isl-slot' }), slotR = h('span', { class: 'isl-slot end' });
   const left = h('span', { class: 'isl-half' }, slotL), right = h('span', { class: 'isl-half r' }, slotR), dot = h('button', { class: 'isl-dot', 'data-skip': '', hidden: true });
   const pill = h('div', { class: 'isl' }, dot, h('span', { class: 'isl-mid' }), left, right, h('i', { class: 'isl-cam' })), card = h('div', { class: 'isl-card', role: 'status', hidden: true });
@@ -39,7 +39,7 @@ OS.island = (() => {
   const slide = (e, x, more = '') => OS.move(e, { transform: `translateX(${x.toFixed(1)}px)${more}` }, { ms: 380, ease: OS.EASE.glide });
   function fill(x) {
     const right_ = x.right ?? clockOf(x);
-    slotL.replaceChildren(face(x, 20), ...(x.left ? [h('b', { dir: 'auto' }, K.text(x.left))] : []));
+    slotL.replaceChildren(face(x, 18), ...(x.left ? [h('b', { dir: 'auto' }, K.text(x.left))] : []));
     slotR.replaceChildren(...(right_ !== null && right_ !== undefined && right_ !== '' ? [h('b', { class: 'num' }, K.text(right_))] : x.progress !== undefined && x.progress !== null ? [ring(x.progress)] : x.kind === 'music' ? [waves()] : [h('i', { class: 'isl-live' })]));
   }
   function base() {
@@ -53,12 +53,12 @@ OS.island = (() => {
     pill.classList.toggle('live', !!main);
     if (to !== half || (!!second) !== !dot.hidden) {
       half = to;
-      slide(left, -half); slide(right, half - PIECE); slide(pill, second ? -21 : 0);
+      slide(left, -half); slide(right, half - PIECE); slide(pill, second ? ASIDE : 0);
       if (second) { dot.hidden = false; slide(dot, half + 6, ' scale(1)'); } else if (!dot.hidden) OS.move(dot, { transform: `translateX(${half - 30}px) scale(.6)` }, { ms: 300 }).then(() => { if (!second) dot.hidden = true; });
     } else if (main && !was) bump();
-    if (second) dot.replaceChildren(face(second, 20));
+    if (second) dot.replaceChildren(face(second, 18));
   }
-  const bump = () => OS.move(pill, { transform: `translateX(${second ? -21 : 0}px) scale(1)` }, { from: { transform: `translateX(${second ? -21 : 0}px) scale(1.05,1.08)` }, ms: 260, ease: OS.EASE.out });
+  const bump = () => OS.move(pill, { transform: `translateX(${second ? ASIDE : 0}px) scale(1)` }, { from: { transform: `translateX(${second ? ASIDE : 0}px) scale(1.05,1.08)` }, ms: 260, ease: OS.EASE.out });
 
   // ---------------------------------------------------------------- the card
   function act(a) {
@@ -71,7 +71,7 @@ OS.island = (() => {
   function drawSpec(x) {
     const acts = OS.arr(x.actions).slice(0, 3), t = clockOf(x), right_ = t ?? x.right;
     const go = target(x);
-    return [h('button', { class: 'isl-main', 'data-k': 'isl-open', onclick: () => { fold(); go?.(); } }, face(x, 52), h('span', { class: 'isl-words' }, h('b', { dir: 'auto' }, K.text(x.title ?? x.name ?? x.left ?? OS.appName(x.app))), h('span', { dir: 'auto' }, K.text(x.text ?? (x.app ? OS.appName(x.app) : '')))),
+    return [h('button', { class: 'isl-main', 'data-k': 'isl-open', onclick: () => { fold(); go?.(); } }, face(x, 46), h('span', { class: 'isl-words' }, h('b', { dir: 'auto' }, K.text(x.title ?? x.name ?? x.left ?? OS.appName(x.app))), h('span', { dir: 'auto' }, K.text(x.text ?? (x.app ? OS.appName(x.app) : '')))),
       right_ !== null && right_ !== undefined && right_ !== '' ? h('span', { class: `isl-big num${t ? '' : ' s'}` }, K.text(right_)) : x.kind === 'music' ? waves() : null),
     x.progress !== undefined && x.progress !== null ? h('div', { class: 'isl-bar' }, h('i', { style: { '--v': Math.min(1, Math.max(0, x.progress)) } })) : null,
     acts.length ? h('div', { class: `isl-acts n${acts.length}` }, ...acts.map((a, n) => h('button', { class: `isl-act ${a.kind ?? ''}`, 'data-k': `isl-${n}`, 'data-first': a.kind === 'ok' ? '' : null, 'aria-label': K.text(a.label), onclick: act(a) }, icon(a.icon ?? 'dot'), h('span', {}, K.text(a.label))))) : null].filter(Boolean);
@@ -80,7 +80,7 @@ OS.island = (() => {
     return [h('button', { class: 'isl-main', 'data-skip': '', onclick: () => press(d) }, K.tile(d.app, 'mid'), h('span', { class: 'isl-words' }, h('small', {}, h('span', { dir: 'auto' }, OS.appName(d.app)), h('span', {}, OS.say('now'))), h('b', { dir: 'auto' }, K.text(d.title)), d.text ? h('span', { class: 'two', dir: 'auto' }, K.text(d.text)) : null))];
   }
   // Grows out of the pill, and back into it.
-  const seed = () => `translateY(2px) scale(${((half * 2) / CARD).toFixed(3)},${(30 / Math.max(60, card.offsetHeight)).toFixed(3)})`;
+  const seed = () => `translateY(4px) scale(${((half * 2) / CARD).toFixed(3)},${(HIGH / Math.max(60, card.offsetHeight)).toFixed(3)})`;
   function grow(of, kids, layer) {
     const fresh = card.hidden || card.classList.contains('leaving'), before = fresh ? 0 : card.offsetHeight, inner = h('div', { class: 'isl-in' }, ...kids);
     cardOf = of;
@@ -138,18 +138,25 @@ OS.island = (() => {
   // ---------------------------------------------------------------- beside the game, while the phone is away
   let peeked = null, peekGone = 0;
   function whisper(d) { if (state.inHand || document.documentElement.hasAttribute('data-hand')) return; peeked = d; clearTimeout(peekGone); peekGone = setTimeout(() => { peeked = null; aside(); }, 6000); aside(true); }
-  let peekKey = '';
+  let peekKey = '', peekFrom = 24;
+  // Where the phone comes out, as large as the phone's own words: the same share of the free room as the phone has (x, y), or its side at the bottom.
+  function seat() {
+    const z = parseFloat(OS.device.style.zoom) || innerHeight / 1372, k = Math.max(0.72, z * 1.06), MX = 34 * z, MY = 26 * z, side = OS.pref('side'), x = OS.pref('x'), y = OS.pref('y'), part = (v) => Math.min(1, Math.max(0, Number(v)));
+    const fx = Number.isFinite(x) ? part(x) : side === 'middle' ? 0.5 : side === 'left' ? 0 : 1, fy = Number.isFinite(y) ? part(y) : 1;
+    peek.style.zoom = k.toFixed(3); peekFrom = fx < 0.5 ? -24 : 24;
+    peek.style.left = `${((MX + fx * Math.max(0, innerWidth - 2 * MX - peek.offsetWidth * k)) / k).toFixed(1)}px`; peek.style.top = `${((MY + fy * Math.max(0, innerHeight - 2 * MY - peek.offsetHeight * k)) / k).toFixed(1)}px`;
+  }
   function aside(fresh) {
     const call = [...items.values()].find(rings), hand = document.documentElement.hasAttribute('data-hand');
     const it = !state.open && !hand ? call ?? peeked : null, key = it ? `${it.id}:${it.title}:${it.text}` : '';
     if (key === peekKey && !fresh) return;
     const was = peekKey; peekKey = key;
-    if (!it) { if (state.open || !was) { peek.hidden = true; return; } OS.move(peek, { transform: 'translateX(16px)', opacity: '0' }, { ms: 160, ease: OS.EASE.in }).then(() => { if (!peekKey) peek.hidden = true; }); return; }
+    if (!it) { if (state.open || !was) { peek.hidden = true; return; } OS.move(peek, { transform: `translateX(${peekFrom * 0.7}px)`, opacity: '0' }, { ms: 160, ease: OS.EASE.in }).then(() => { if (!peekKey) peek.hidden = true; }); return; }
     peek.hidden = false;
-    peek.style.zoom = Math.max(0.6, innerHeight / 1080).toFixed(3);
     peek.classList.toggle('ringing', !!call);
-    peek.replaceChildren(call ? face(call, 46) : K.tile(it.app, 'mid'), h('span', { class: 'isl-words' }, h('small', {}, h('span', {}, call ? OS.say('call.in') : OS.appName(it.app))), h('b', { dir: 'auto' }, K.text(it.title ?? it.name ?? it.left)), h('span', { class: 'two', dir: 'auto' }, call ? OS.say('call.peek') : K.text(it.text))));
-    OS.move(peek, { transform: 'translateX(0)', opacity: '1' }, { from: { transform: 'translateX(24px)', opacity: '0' }, ms: 360, ease: OS.EASE.out });
+    peek.replaceChildren(call ? face(call, 44) : K.tile(it.app, 'mid'), h('span', { class: 'isl-words' }, h('small', {}, h('span', {}, call ? OS.say('call.in') : OS.appName(it.app))), h('b', { dir: 'auto' }, K.text(it.title ?? it.name ?? it.left)), h('span', { class: 'two', dir: 'auto' }, call ? OS.say('call.peek') : K.text(it.text))));
+    seat();
+    OS.move(peek, { transform: 'translateX(0)', opacity: '1' }, { from: { transform: `translateX(${peekFrom}px)`, opacity: '0' }, ms: 360, ease: OS.EASE.out });
   }
 
   // ---------------------------------------------------------------- touched
@@ -158,7 +165,7 @@ OS.island = (() => {
     if (e.button) return;
     held = false;
     const x = e.target.closest('.isl-dot') ? second : main;
-    OS.move(pill, { transform: `translateX(${second ? -21 : 0}px) scale(.96)` }, { ms: 160, ease: OS.EASE.out });
+    OS.move(pill, { transform: `translateX(${second ? ASIDE : 0}px) scale(.96)` }, { ms: 160, ease: OS.EASE.out });
     clearTimeout(hold); hold = setTimeout(() => { held = true; bump(); if (x) unfold(x.id); }, 380);
   });
   addEventListener('pointerup', () => { if (hold) { clearTimeout(hold); hold = 0; if (!held) bump(); } });
@@ -209,7 +216,8 @@ OS.island = (() => {
 
   OS.surfaces.push({ isOpen: () => !!opened, close: fold });
   OS.on('front', base); OS.on('pair', base);
-  OS.on('look', () => { if (!cardOf) base(); });
+  OS.on('look', () => { if (!cardOf) base(); if (!peek.hidden) seat(); });
+  addEventListener('resize', () => { if (!peek.hidden) seat(); });
   OS.on('open', () => { peeked = null; peek.hidden = true; peekKey = ''; const c = [...items.values()].find(rings); if (c) opened = c.id; draw(); });
   OS.on('shut', () => { queue.length = 0; banner = null; clearTimeout(gone); opened = null; draw(); setTimeout(aside, 260); });
   OS.on('locked', base); OS.on('unlocked', () => { queue.length = 0; base(); });

@@ -1,6 +1,7 @@
 // The highlight for keys and controller, and the phone's own keyboard. In the hand there is no mouse: the game sends nav
-// (up, down, left, right, enter, back, home), pad (x, y, lb, rb), scroll and typed text. Over the game the arrow keys do the same.
-// The walk between things follows HEADKNOCKA Phone Lite by HEADKNOCKA Scripts, used with permission.
+// (up, down, left, right, enter, back, home), pad (x, y, lb, rb), scroll and typed text. Over the game the page holds the input and
+// hears keys and controller itself; in a call, at the wheel and with the camera out the game's side reads them and sends nav as in the hand.
+// Where parts of this come from: NOTICE.md at the root of the project.
 'use strict';
 OS.focus = (() => {
   const html = document.documentElement, KINDS = 'button:not(:disabled):not([data-skip]), input, textarea, [tabindex="0"], [data-focus]';
@@ -98,23 +99,44 @@ OS.focus = (() => {
   }
   function typed(t) { for (const c of String(t ?? '')) { if (c === '\r' || c === '\n') { if (typing instanceof HTMLTextAreaElement) put('\n'); else enter(); } else if (c === '\b') put('\b'); else if (c === '\x1b') stop(); else if (c >= ' ') put(c); } }
 
-  // Over the game: the real keys. The runtime gives a page with the focus the controller as arrow keys, Enter and Escape too.
+  // Over the game: the real keys, and the controller, which the runtime tells a page that holds the keys. `mine`: this page does.
+  let mine = true;
+  const device = (k) => { if ((html.dataset.device ?? 'keys') === k) return; html.dataset.device = k; OS.post('device', { k }); };
+  const PAD = { up: ['nav', 'up'], down: ['nav', 'down'], left: ['nav', 'left'], right: ['nav', 'right'], accept: ['nav', 'enter'], back: ['nav', 'back'], secondary: ['pad', { k: 'x' }], tertiary: ['pad', { k: 'y' }], page_up: ['pad', { k: 'lb' }], page_down: ['pad', { k: 'rb' }] };
+  addEventListener('message', ({ data }) => {
+    if (data?.action === 'keys') mine = data.data?.page !== false;
+    if (data?.type !== 'sixm-controller' || !mine || !OS.state.open || OS.state.inHand || !Object.hasOwn(PAD, data.action)) return;
+    device(data.input === 'keyboard' ? 'keys' : 'pad');
+    const [action, d] = PAD[data.action];
+    dispatchEvent(new MessageEvent('message', { data: { action, data: d } })); // the way the game's own presses come (core.js)
+  });
+  // The core's key for the phone, by its letter; where the keyboard has no Latin letters, by its place.
+  const isM = (e) => !e.ctrlKey && !e.altKey && !e.metaKey && (e.key === 'm' || e.key === 'M' || (e.code === 'KeyM' && e.key.length === 1 && e.key > '\x7f'));
+  // Read by the game's side now, or driving a car: a clicked page may hear them as well. And a key that is held answers once: it opened the
+  // phone, answered a call or went a step back before this page had the keys.
+  addEventListener('keydown', (e) => {
+    if (!OS.state.open || OS.state.inHand || isField(document.activeElement)) return;
+    if (!mine || (e.repeat && (e.key === 'Enter' || isM(e)))) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
   addEventListener('keydown', (e) => {
     if (!OS.state.open || OS.state.inHand) return;
+    device('keys');
     const inField = isField(document.activeElement);
+    if (isM(e) && !inField) { e.preventDefault(); return OS.shut(); }
+    if (e.key === 'Escape' && e.repeat) return e.preventDefault();
     if (e.key === 'Escape') { e.preventDefault(); if (inField) return document.activeElement.blur(); if (!OS.front() && !OS.overOpen()) return OS.shut(); return OS.back(); }
     if (inField && !(e.key === 'ArrowUp' || e.key === 'ArrowDown')) return;
     if (inField && document.activeElement instanceof HTMLTextAreaElement) return;
     const d = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.key];
     if ((d || e.key === 'Enter' || e.key === ' ') && !inField && taken(d ?? 'enter')) { e.preventDefault(); return; }
     if (d) { e.preventDefault(); if (inField) document.activeElement.blur(); show(); step(d); const c = near(); if (c && !isField(c)) c.focus({ preventScroll: true }); return; }
-    if (e.key === 'Enter' && cur && near() && document.activeElement !== cur) { e.preventDefault(); if (isField(cur)) cur.focus(); else cur.click(); }
-    if (e.key === 'Backspace') { e.preventDefault(); OS.back(); }
+    if (e.key === 'Enter' && !(near() && document.activeElement === cur)) { e.preventDefault(); if (near() && isField(cur)) cur.focus(); else OS.focus.nav('enter'); }
+    if (e.key === 'Backspace') { e.preventDefault(); if (!e.repeat) OS.back(); }
   });
-  addEventListener('pointerdown', () => { if (shown) { shown = false; html.toggleAttribute('data-keys', false); cur?.classList.remove('focus'); } }, true);
+  addEventListener('pointerdown', () => { if (OS.state.open && !OS.state.inHand) device('keys'); if (shown) { shown = false; html.toggleAttribute('data-keys', false); cur?.classList.remove('focus'); } }, true);
   addEventListener('focusin', (e) => { if (isField(e.target)) { cur = e.target; if (!OS.state.inHand) OS.post('typing', { on: true }); } });
   addEventListener('focusout', (e) => { if (isField(e.target) && !OS.state.inHand) OS.post('typing', { on: false }); });
-  return { first, last, keep, nav, pad, scroll, typed, mark, put, enter, stop, type, current: () => near(), typing: () => typing };
+  return { first, last, keep, nav, pad, scroll, typed, mark, put, enter, stop, type, current: () => near(), typing: () => typing, mine: () => mine };
 })();
 
 // The phone's own keyboard, for the controller.

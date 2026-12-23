@@ -1,7 +1,7 @@
 -- Photos and Chirps. A picture is made a JPEG by the taker's page and comes up in pieces; it is looked at here (size, kind,
 -- measures) before it is kept, since other players' pages will draw it. Chirps are the public tweets of the phone before, in
 -- the same table; what is new about them (pictures, replies, re-chirps, likes, names) has tables of its own.
--- The way of a photo from the game to here follows HEADKNOCKA Phone Lite by HEADKNOCKA Scripts, used with permission.
+-- Where parts of this come from: NOTICE.md at the root of the project.
 
 local PIECE, FULL, THUMB = 24000, 400000, 20000 -- letters of base64: a piece, a photo, its small picture
 local MOST = math.clamp(math.floor(tonumber(Config.photos) or 40), 1, 200)

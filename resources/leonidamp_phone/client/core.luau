@@ -1,15 +1,23 @@
 -- The phone on the player's side: shows the page beside the game (with the mouse) or as the screen of the phone in the hand,
 -- and carries words between page and server. Decides nothing.
--- The way in the hand (takeover, keys, camera, photo) follows HEADKNOCKA Phone Lite by HEADKNOCKA Scripts, used with permission.
+-- Where parts of this come from: NOTICE.md at the root of the project.
 
 local paged = type(SendNUIMessage) == "function" and type(SetNuiFocus) == "function" and type(RegisterNUICallback) == "function"
 local function has(api, name: string): boolean return type(api) == "table" and type(api[name]) == "function" end
 local HANDS = { "attack", "aim", "punch", "grapple", "wheel", "enter" }
-local LOOK = { "INPUT_LOOK_UD", "INPUT_SCALED_LOOK_UD", "INPUT_LOOK_LR", "INPUT_SCALED_LOOK_LR" }
+local STILL = { "INPUT_LOOK_UD", "INPUT_SCALED_LOOK_UD", "INPUT_LOOK_LR", "INPUT_SCALED_LOOK_LR", "INPUT_MOVE_UD", "INPUT_MOVE_LR", "INPUT_MOVE_UP_ONLY" }
+-- What a driver keeps, on wheels, on water and in the air. A name the game doesn't know changes nothing.
+local DRIVE = { "INPUT_VEH_ACCELERATE", "INPUT_VEH_BRAKE", "INPUT_VEH_MOVE_LR", "INPUT_VEH_MOVE_UD", "INPUT_VEH_HANDBRAKE", "INPUT_VEH_HORN", "INPUT_VEH_EXIT",
+	"INPUT_VEH_FLY_THROTTLE_UP", "INPUT_VEH_FLY_THROTTLE_DOWN", "INPUT_VEH_FLY_YAW_LEFT", "INPUT_VEH_FLY_YAW_RIGHT", "INPUT_VEH_FLY_ROLL_LR", "INPUT_VEH_FLY_PITCH_UD" }
+-- Whether the platform can hold the game's controls and leave the keys to everybody. One that can refuses `allow` on its own;
+-- to one before it this gives back a hold we don't have.
+local gentle = has(input, "capture") and not pcall(input.capture, false, { allow = {} })
 
 if type(SetNuiPersistent) == "function" then pcall(SetNuiPersistent, true) end -- timers, alarms and a call go on while it is away
 
-PhoneSide = { may = false, shown = false, out = false, hand = false, typing = false }
+-- held: the page has the mouse and every key, and nothing is read on this side. call: they talk with somebody.
+-- wheel: they drive, with the phone beside the game.
+PhoneSide = { may = false, shown = false, out = false, hand = false, typing = false, held = false, call = false, wheel = false }
 local Side = PhoneSide
 local function send(action: string, data: any)
 	if not paged then return end
@@ -22,33 +30,67 @@ Side.send = send
 -- Beside the game
 ---------------------------------------------------------------------------
 
-local function block(on_: boolean, look: boolean?)
+local function busy(): boolean return has(input, "overlay_busy") and input.overlay_busy() == true end
+local function block(controls, on_: boolean)
 	if not has(input, "block") then return end
-	for _, control in HANDS do pcall(input.block, control, on_, "phone") end
-	for _, control in LOOK do pcall(input.block, control, on_ and not look, "phone") end
+	for _, control in controls do pcall(input.block, control, on_, "phone") end
 end
--- The mouse is the page's; the feet stay the player's. While they type, all keys are the page's.
-local function focus()
-	if not Side.shown then
-		block(false)
-		pcall(SetNuiFocusKeepInput, false)
-		SetNuiFocus(false, false)
-		return
+-- Whose keys they are, for ui/os/input.js: a page that was clicked can hear keys that are read here too.
+local told_keys: boolean? = nil
+local function tell_keys()
+	local page = Side.held or not Side.shown
+	if page == told_keys then return end
+	told_keys = page
+	send("keys", { page = page })
+end
+-- The game's controls and the camera are off, and the keys stay everybody's: push to talk, the chat, this side.
+local calm = false
+local function still(on_: boolean)
+	if not on_ and not calm then return end
+	calm = on_
+	if gentle then
+		pcall(input.capture, on_, { controls_only = true, allow = if on_ and Side.wheel then DRIVE else nil })
+	else
+		block(STILL, on_)
 	end
-	-- Looking for a picture (client/lens.luau): the mouse turns the camera, but a click is a photo and no punch.
-	local aim = Side.camera == "aim"
-	pcall(SetNuiFocusKeepInput, not Side.typing and not aim)
-	SetNuiFocus(Side.typing, not aim)
-	block(true, aim)
+end
+-- The player stands still while the phone is used: the page has all input, and the game gets none. In three cases the page has
+-- only the mouse, and the keys are read on this side: looking for a picture (client/lens.luau), where the mouse turns the camera
+-- but a click is a photo and no punch; a call that stands, because the platform opens no microphone while a page holds the input;
+-- and driving, where the car would be without gas, brake and wheel. While they type all keys are the page's, also then.
+-- While another page or the console has the input nothing is taken from it: a call that begins or ends meanwhile counts when
+-- they are done (watch and beat, below).
+local function focus()
+	local aim = Side.shown and Side.camera == "aim"
+	if Side.shown and not aim and busy() and type(IsNuiFocused) == "function" and not IsNuiFocused() then return end
+	local open = Side.shown and not aim and not Side.typing and (Side.call or Side.wheel)
+	Side.held = Side.shown and not aim and not open
+	block(HANDS, aim or open and not gentle)
+	still(open)
+	pcall(SetNuiFocusKeepInput, open)
+	SetNuiFocus(Side.held, Side.shown and not aim)
+	tell_keys()
 end
 Side.focus = focus
+local function in_car(): boolean
+	local ok, model = false, nil
+	if has(car, "model") then ok, model = pcall(car.model) end
+	return ok and model ~= nil
+end
+local function at_wheel(): boolean
+	if not has(car, "seats") then return false end
+	local ok, seats = pcall(car.seats)
+	if ok and type(seats) == "table" then
+		local mine = me()
+		return mine ~= nil and seats[-1] == mine.id
+	end
+	return Side.wheel and in_car() -- a seat that can't be read now: as it was
+end
 local holding = false
 local function hold(on_: boolean)
 	if on_ == holding or not has(anim, "play") then return end
 	if on_ then
-		local mine = me()
-		local rec = mine and player(mine.id)
-		if rec and type(rec.car) == "table" then return end
+		if in_car() then return end
 		holding = pcall(anim.play, "ambient@scenarios@stand@cellphone@male_a@average@base", "base", { mode = "loop", cancel_on_move = true })
 	else
 		holding = false
@@ -62,11 +104,31 @@ end
 Side.clock = clock
 function Side.close()
 	if not Side.shown then return end
-	Side.shown, Side.typing, Side.shut_at = false, false, now()
+	Side.shown, Side.typing, Side.wheel, Side.shut_at = false, false, false, now()
 	focus()
 	hold(false)
 	send("close")
 end
+-- Waits. After a page let go the platform still holds the input until every key and button is up.
+local function let_go()
+	local till = now() + 2.5
+	repeat LM.events.wait(100) until not busy() or now() > till
+end
+-- The core's menu, form or pockets came: they need the mouse. The core doesn't take it from a page that holds the input, and
+-- looks again when somebody asks for its loading screen: without an argument nothing else happens.
+local function yield()
+	if not Side.held then return end
+	Side.close()
+	LM.events.thread(function()
+		let_go()
+		pcall(LM.core.loadingScreen)
+	end)
+end
+LM.network.listen("leonidamp:ui:menu", yield)
+LM.network.listen("leonidamp:ui:dialog", yield)
+LM.network.listen("leonidamp:client:inventory", function(m) if type(m) == "table" and m.open == true then yield() end end)
+local elsewhere = false -- F8, the console or another page took the input from ours
+local lost: number? = nil -- since when ours hasn't had it
 function Side.show(d)
 	if not paged then return LM.sdk.notify("This game can't show the phone.") end
 	if Side.hand then
@@ -76,9 +138,15 @@ function Side.show(d)
 		return
 	end
 	if Side.shown and not d.app then return Side.close() end
-	if not d.app and now() - (Side.shut_at or -9) < 0.5 then return end -- the key that just put it away also asked for it
-	if not Side.shown and has(input, "overlay_busy") and input.overlay_busy() then return end
-	Side.shown = true
+	if not d.app then
+		-- The key that put it away here asked the server for it too, however long that takes.
+		local asked = Side.asked
+		Side.asked = nil
+		if asked and now() - asked < 3 or now() - (Side.shut_at or -9) < 0.5 then return end
+	end
+	if not Side.shown and busy() then return end -- shown, it is busy because of this page itself
+	if not Side.shown then elsewhere, lost = false, nil end
+	Side.shown, Side.wheel = true, at_wheel()
 	focus()
 	hold(true)
 	send("open", { inhand = false, app = d.app, params = d.params, state = { world = clock() } })
@@ -88,15 +156,30 @@ LM.network.listen("leonidamp:phone:close", function() Side.close() end)
 LM.network.listen("leonidamp:phone:may", function(may)
 	Side.may = may == true
 	if not Side.may then
+		Side.call = false
 		Side.close()
 		send("reset")
 	end
 	if Side.allow then Side.allow(Side.may) end
 	if Side.may and Side.out then LM.network.send("leonidamp:phone:hello") end
 end)
+-- A call stands from the answer to the end; one that only rings doesn't need the microphone.
+local function heed_call(action, data)
+	if type(data) ~= "table" then return end
+	local call: any = nil
+	if action == "state" then call = data.call elseif action == "push" and data.app == "phone" then
+		if data.event == "call" then call = data.data elseif data.event == "over" then call = false end
+	end
+	if call == nil then return end
+	local on_ = type(call) == "table" and call.active == true
+	if on_ == Side.call then return end
+	Side.call = on_
+	if Side.shown then focus() end
+end
 -- Everything the server says to the page.
 LM.network.listen("leonidamp:phone:page", function(action, data)
 	send(action, data)
+	heed_call(action, data)
 	if action == "notice" and Side.hand and not Side.out and type(data) == "table" and data.title and not data.quiet then
 		LM.sdk.notify(data.title .. (data.text and "  " .. data.text or ""), 5000)
 	end
@@ -126,20 +209,46 @@ local function settle(all: boolean?)
 		for _, control in PAUSE do pcall(input.block, control, block, "phone") end
 	end
 end
+-- The input isn't ours any more. The platform took it back (Escape held for a second, a page that shows nothing): the phone goes,
+-- or it would lock the player again. F8, the console or a page of another resource has it: it comes back when they are done.
+-- After the platform took it, it stays busy until what was down is up: a key that can be read, or a moment. Who else has it hides the keys.
+local HELD = { "escape", "enter", "mouse1", "mouse2", "w", "a", "s", "d", "shift", "space" }
+local function watch()
+	if type(IsNuiFocused) ~= "function" then return end
+	if Side.camera == "aim" or IsNuiFocused() then
+		elsewhere, lost = false, nil
+	elseif not elsewhere then
+		lost = lost or now()
+		if not busy() then return Side.close() end
+		for _, key in HELD do
+			if input.down(key) then return Side.close() end
+		end
+		elsewhere = now() - lost > 0.2
+	end
+end
 on("tick", function()
+	if Side.shown then watch() end
 	if Side.shown or paused or next(hidden) then settle() end
-	if not Side.shown or Side.typing then return end
+	if not Side.shown or Side.held then return end -- held: ui/os/input.js does the same
 	if input.pressed("escape") and Side.camera ~= "aim" then send("nav", "back") end
-	-- The core's key for the phone puts it away too.
-	if input.pressed("m") then Side.close() end
+	-- The core's key for the phone puts it away too. The core heard it as well, but for the camera (it is out of the way then).
+	if input.pressed("m") then
+		if Side.camera ~= "aim" then Side.asked = now() end
+		Side.close()
+	end
 end)
 local beat = 0
 LM.lifecycle.every(1000, function()
 	beat += 1
 	if (Side.shown or Side.out) and beat % 5 == 0 then send("state", { world = clock() }) end
-	if not Side.shown or Side.camera == "aim" then return end
-	-- F8, the console or a page of another resource had the mouse: it comes back when they are done.
-	if type(IsNuiFocused) == "function" and not IsNuiFocused() and not (has(input, "overlay_busy") and input.overlay_busy()) then focus() end
+	if not Side.shown then return end
+	if holding and in_car() then hold(false) end
+	local wheel = at_wheel() -- they sat down, got out or changed seats
+	local back = Side.camera ~= "aim" and elsewhere and not IsNuiFocused() and not busy()
+	if wheel ~= Side.wheel or back then
+		Side.wheel = wheel
+		focus()
+	end
 end)
 
 ---------------------------------------------------------------------------
@@ -179,6 +288,11 @@ hear("typing", function(d, reply)
 		focus()
 	end
 end)
+-- What they press while the page has the keys.
+hear("device", function(d, reply)
+	reply({ ok = true })
+	PhonePad.device = if d.k == "pad" then "pad" else "keys"
+end)
 hear("page", function(d, reply)
 	reply({ ok = true })
 	-- Beside the game B never belongs to the game: at the first screen it puts the phone away.
@@ -187,6 +301,8 @@ hear("page", function(d, reply)
 end)
 hear("ready", function(_, reply)
 	reply({ ok = true })
+	told_keys = nil
+	tell_keys()
 	LM.network.send("leonidamp:phone:hello")
 end)
 -- What only the game can do. Files add theirs: Side.game.name = function(d) return value | nil end (it may wait).
@@ -205,7 +321,7 @@ end
 function Side.game.map()
 	if not has(map, "open") then return nil end
 	Side.close() -- the game refuses its map while a page has the input
-	LM.events.wait(100)
+	let_go()
 	return map.open() or nil
 end
 local SOUNDS = { tap = 0.25, key = 0.2, lock = 0.4, unlock = 0.4, sent = 0.4, note = 0.55, alarm = 0.7, shutter = 0.5, paid = 0.55, ["end"] = 0.4 }

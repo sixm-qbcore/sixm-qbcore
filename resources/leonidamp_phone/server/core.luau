@@ -252,11 +252,20 @@ end
 ---------------------------------------------------------------------------
 
 local KEEP = 4000 -- bytes of settings for each app
+-- How big the phone and its icons are and where it lies: least and most. The page keeps these with the settings of "os".
+local LOOK = { size = { 0.75, 1.35 }, tile = { 0.8, 1.25 }, x = { 0, 1 }, y = { 0, 1 } }
+local function within(value: any, range): number? return if type(value) == "number" and math.abs(value) < math.huge then math.clamp(value, range[1], range[2]) else nil end
+-- Sizes and places that can't be are gone, or as near as they may be: an older phone knew 0.7, and an owner may write anything.
+local function bounded(kept)
+	for key, range in LOOK do kept[key] = within(kept[key], range) end
+	return kept
+end
+local SIDES = { left = true, middle = true, right = true }
 local function keptOf(citizenid: string)
 	local kept = {}
 	for _, row in Phone.all("SELECT app,data FROM phone_kept WHERE owner=?", { citizenid }) or {} do
 		local ok, value = pcall(json.decode, row.data)
-		if ok and type(value) == "table" then kept[row.app] = value end
+		if ok and type(value) == "table" then kept[row.app] = if row.app == "os" then bounded(value) else value end
 	end
 	return kept
 end
@@ -278,7 +287,7 @@ function Phone.state(p)
 		phone = { item = item, label = MODELS[item] and MODELS[item].label or "Leonida One" },
 		has = has, badges = badges, notices = noticesOf(p.citizenid), now = os.time(),
 		lang = LM.locale(Config.locale), currency = LM.sdk.shared.config.currency or "$",
-		config = { theme = Config.look.theme, wall = Config.look.wall, side = Config.look.side, message = Config.message, transfer = Config.transfer, contacts = Config.contacts, off = Config.off, show = Config.show },
+		config = { theme = Config.look.theme, wall = Config.look.wall, side = if SIDES[Config.look.side] then Config.look.side else "right", size = within(Config.look.size, LOOK.size) or 1, tile = within(Config.look.tile, LOOK.tile) or 1, message = Config.message, transfer = Config.transfer, contacts = Config.contacts, off = Config.off, show = Config.show },
 	}
 	for id, spec in Phone.apps do
 		if spec.state and not (spec.needs and not Phone.running(spec.needs)) then
@@ -322,9 +331,19 @@ Phone.app("os", {
 			local ok, value = pcall(json.decode, d.data)
 			if not ok or type(value) ~= "table" then return nil, "invalid" end
 			if not Phone.apps[d.app] and not extra[d.app] and not d.app:match("^%l+$") then return nil, "invalid" end
+			local data = d.data
+			if d.app == "os" then
+				local changed = false
+				for key, range in LOOK do
+					local was = value[key]
+					if was ~= nil and not within(was, range) then return nil, "invalid" end
+					changed = changed or was ~= within(was, range)
+				end
+				if changed then data = json.encode(bounded(value)) end
+			end
 			local rows = Phone.one("SELECT COUNT(*) AS n FROM phone_kept WHERE owner=? AND app<>?", { p.citizenid, d.app })
 			if not rows or tonumber(rows.n) >= 60 then return nil, "full" end
-			if not Phone.run("INSERT INTO phone_kept(owner,app,data) VALUES(?,?,?) ON CONFLICT(owner,app) DO UPDATE SET data=excluded.data", { p.citizenid, d.app, d.data }) then return nil, "storage" end
+			if not Phone.run("INSERT INTO phone_kept(owner,app,data) VALUES(?,?,?) ON CONFLICT(owner,app) DO UPDATE SET data=excluded.data", { p.citizenid, d.app, data }) then return nil, "storage" end
 			return true
 		end,
 		-- One notice, some of them, or all are gone.

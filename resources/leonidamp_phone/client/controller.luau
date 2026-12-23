@@ -1,4 +1,5 @@
--- The controller on the phone, and what a press means, whatever it came from. Read before core.luau, which names PhoneSide:
+-- The controller on the phone, and what a press means, whatever it came from. While the page holds the input (PhoneSide.held)
+-- the platform tells the page itself, and nothing is read here. Read before core.luau, which names PhoneSide:
 -- it is looked up when something happens, not at the start.
 
 local function has(api, name: string): boolean return type(api) == "table" and type(api[name]) == "function" end
@@ -84,6 +85,7 @@ end
 ---------------------------------------------------------------------------
 
 -- The page's own buttons. The keys that stand for them stay the player's: while one is down the game has the button.
+-- At the wheel they are the car's: the D-pad, A and B are enough for the phone.
 -- B is the core's beside the game; in the hand it puts the phone away from the first screen, and belongs to the page elsewhere.
 local KEPT = { x = { "x" }, y = { "y" }, lb = { "q" }, rb = { "e" }, b = { "r" } }
 local hidden, over = {}, {}
@@ -91,7 +93,7 @@ local function settle(live: boolean, pad)
 	if not has(input, "hide_pad") then return end
 	local Side = PhoneSide
 	for button, keys in KEPT do
-		local hide = live and Side.camera ~= "game" and (button ~= "b" or Side.out and not page.root)
+		local hide = live and not Side.wheel and Side.camera ~= "game" and (button ~= "b" or Side.out and not page.root)
 		if hide then
 			over[button] = nil
 		elseif hidden[button] then
@@ -121,7 +123,7 @@ end
 
 local reader = Pad.reader()
 local PRESSES = { a = "enter", b = "back", x = "x", y = "y", lb = "lb", rb = "rb" }
--- The left stick is the player's own: they walk with it, also with the phone out.
+-- The left stick is the player's own: they walk with it, also with the phone in the hand.
 local SPEED = 1500 -- pixels of the page in a second, with the stick all the way
 local last, rest = 0, 0
 local function scroll(pad)
@@ -157,8 +159,8 @@ on("tick", function()
 	local pad = has(input, "pad") and input.pad() or nil
 	if pad and pad.connected == false then pad = nil end
 	settle(live, pad)
-	-- While they type on the keyboard its letters are buttons too.
-	if not live or not pad or Side.typing then return idle() end
+	-- While they type on the keyboard its letters are buttons too. What was down before the page let go is no press.
+	if not live or not pad or Side.typing or Side.held then return idle() end
 	for _, way in { "up", "down", "left", "right" } do
 		if reader.step(way, pad[way] == true and not by_key(way)) then
 			Pad.use("pad")
@@ -167,8 +169,10 @@ on("tick", function()
 	end
 	for button, name in PRESSES do
 		if reader.hit(button, pad[button] == true and not by_key(button)) then
-			Pad.use("pad")
-			Pad.press(name)
+			if not (Side.wheel and EXTRA[name]) then
+				Pad.use("pad")
+				Pad.press(name)
+			end
 		end
 	end
 	scroll(pad)

@@ -1,5 +1,7 @@
 # SixM Server Artifacts
 
+**Build 10002 · [RP recipe 0.4.3](leonidamp-rp.json)** — use the updated bundles for new cities. For an existing city, back up server-data and follow UPGRADE.md inside the [RP upgrade ZIP](https://sixm.run/api/v1/files/releases/1.1.2/server/leonidamp-rp-upgrade-10002.zip).
+
 **[Windows x64 ZIP](https://sixm.run/en/artifacts)** · **[Linux x64 TAR.XZ](https://sixm.run/en/artifacts)** · [Latest builds and signatures](https://sixm.run/en/artifacts)
 
 1. Extract the package to a new folder. Run `run.cmd` on Windows or `bash run.sh` on Linux.

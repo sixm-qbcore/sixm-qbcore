@@ -1,5 +1,6 @@
 -- The page as the screen of the phone in the character's hand, for who chose that and where the game can do it; else it stays
--- beside the game. And the keyboard: arrows, Enter, Backspace and typed text, in both ways.
+-- beside the game. And the keyboard: arrows, Enter, Backspace and typed text, in the hand and where the page doesn't hold the
+-- input itself (PhoneSide.held).
 
 local Side, Pad = PhoneSide, PhonePad
 local function has(api, name: string): boolean return type(api) == "table" and type(api[name]) == "function" end
@@ -155,8 +156,8 @@ on("tick", function()
 			if e.kind == "exit" then put_away() elseif e.kind == "focus" or e.kind == "launch" then take_out() end
 		end
 	end
-	if Side.typing or not (Side.shown or Side.out and Side.may) then
-		keys.forget()
+	if Side.typing or Side.held or not (Side.shown or Side.out and Side.may) then
+		keys.forget() -- the Enter that answered a call is still down when the keys come back here
 		if Side.typing and Side.out then
 			local text = input.typed()
 			if type(text) == "string" and text ~= "" then Side.send("typed", { text = text }) end

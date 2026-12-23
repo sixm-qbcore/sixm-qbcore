@@ -11,7 +11,8 @@ Config = {
 	transfer = 250000, -- most in one payment from the phone
 	share = 4, -- metres to somebody who gets your number
 	-- What players find when they take the phone out the first time. Each may change it in Settings.
-	look = { theme = "dark", wall = "leonida", side = "right" },
+	-- size: of the phone, 0.75 to 1.35. tile: of the icons, 0.8 to 1.25. side: "left", "middle" or "right" of the screen.
+	look = { theme = "dark", wall = "leonida", side = "right", size = 1, tile = 1 },
 	-- "game": beside the game, with the mouse. "hand": the screen of the phone in the character's hand, where the game
 	-- can do it. Players may choose; not checked in the game yet, so "game" is the sure one.
 	show = "game",

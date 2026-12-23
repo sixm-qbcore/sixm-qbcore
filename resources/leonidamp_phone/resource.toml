@@ -1,5 +1,5 @@
 description = "LeonidaOS, the phone: calls, messages, bank, homes, cars, jobs and the apps of the city"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = ["leonidamp_core", "leonidamp_lib", "leonidamp_bridge"]
 server_scripts = [
     "leonidamp.luau",
@@ -60,6 +60,7 @@ files = [
     "ui/shell/art.js",
     "ui/shell/icons.js",
     "ui/shell/island.js",
+    "ui/shell/place.css",
     "ui/shell/settings.js",
     "ui/shell/shell.css",
     "ui/shell/shell.js",

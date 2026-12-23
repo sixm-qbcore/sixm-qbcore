@@ -21,7 +21,14 @@ LeonidaMP is an independent GTA VI multiplayer platform. Join a roleplay city, h
 
 **[Community licence](LICENSING.md)** · No resale of covered LeonidaMP material. Credit is required for reuse. Software keeps its own licences.
 
-## Build 10002 · LeonidaMP 1.1.1
+## Build 10002 · RP update 1.1.2
+
+[![LeonidaOS Duo with Messages and Wallet](previews/10002/duo-112.jpg)](https://sixm.run/en/phone)
+
+Open **Settings → Size & position** to resize the phone and icons independently and choose where the phone sits. Your character remembers the layout. The camera stays still while you use the phone.
+
+[RP recipe 0.4.3](https://sixm.run/recipe/leonidamp-rp.json) · [Update an existing server](https://sixm.run/api/v1/files/releases/1.1.2/server/leonidamp-rp-upgrade-10002.zip) · [Source](https://sixm.run/api/v1/files/releases/1.1.2/server/leonidamp-source-10002.tar.xz)
+
 
 [Try LeonidaOS](https://sixm.run/en/phone) · [23 phone previews](previews/10002/phone/) · [Release notes](https://sixm.run/en/releases/10002)
 

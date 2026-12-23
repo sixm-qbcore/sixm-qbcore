@@ -542,7 +542,7 @@
         list.length ? h('div', { class: 'card rows' }, ...list.map((c) => { const on = to.includes(c.number); return K.row({ lead: face(c.number, 46), title: c.name, sub: pretty(c.number), k: `to-${c.number}`, right: h('i', { class: `t-check${on ? ' on' : ''}` }, on && icon('check')), run: () => add(c.number) }); })) : typed ? null : K.empty('person', q ? t('nobody') : t('no.contacts'), t('type.number'))].filter(Boolean));
       drawFoot(); OS.focus?.keep();
     };
-    return { key: 'new', title: t('message.new'), large: false, onShow() { OS.fire('detail'); }, search: (v) => { q = v; draw(); }, body(el) { el_ = el; chips = h('div', { class: 't-chips' }); box = h('div', { class: 't-box' }); el.append(chips, box); draw(); }, foot(el) { foot = el; el.classList.add('t-foot2'); } };
+    return { key: 'new', title: t('message.new'), large: false, onShow() { OS.fire('detail'); }, search: (v) => { q = v; draw(); }, body(el) { el_ = el; el.classList.add('t-whom'); chips = h('div', { class: 't-chips' }); box = h('div', { class: 't-box' }); el.append(chips, box); draw(); }, foot(el) { foot = el; el.classList.add('t-foot2'); } };
   }
 
   // d: {number | group, title}. ready: something that waits there to be sent: {kind, data, text}

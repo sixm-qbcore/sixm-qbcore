@@ -18,7 +18,8 @@
     if (p && Math.abs(dx) > 150) OS.alone(p[dx * s > 0 ? 1 : 0]);
   } });
 }
-OS.addWords('os', { en: { fold: 'Fold', unfold: 'Unfold', pair: 'Open these two together', unpair: 'No longer together', paired: 'They open together from now on', unpaired: 'No longer a pair' }, fr: { fold: 'Plier', unfold: 'Déplier', pair: 'Ouvrir ces deux ensemble', unpair: 'Ne plus les ouvrir ensemble', paired: 'Elles s’ouvrent ensemble désormais', unpaired: 'Elles ne vont plus ensemble' } });
+OS.addWords('os', { en: { fold: 'Fold', unfold: 'Unfold', pair: 'Open these two together', unpair: 'No longer together', paired: 'They open together from now on', unpaired: 'No longer a pair', arrange: 'Move the phone', 'arrange.hint': 'Drag it to where you want it, or use the arrow keys.', 'arrange.reset': 'Reset' }, fr: { fold: 'Plier', unfold: 'Déplier', pair: 'Ouvrir ces deux ensemble', unpair: 'Ne plus les ouvrir ensemble', paired: 'Elles s’ouvrent ensemble désormais', unpaired: 'Elles ne vont plus ensemble', arrange: 'Déplacer le téléphone', 'arrange.hint': 'Faites-le glisser où vous voulez, ou utilisez les flèches.', 'arrange.reset': 'Par défaut' } });
+OS.surfaces.push({ isOpen: () => OS.arranging(), close: () => OS.arranging(false) });
 OS.setForm(OS.state.form);
 OS.gestures();
 OS.fire('ready');
