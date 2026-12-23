@@ -12,7 +12,7 @@
 
 ## Credits and licensing
 
-You can use, edit and share these resources under their [applicable licences and credits](../LICENSING.md). Please keep them free for the community.
+You can use, edit and share these resources under their [applicable licences and credits](../LICENSING.md). Original LeonidaMP promotional material requires visible credit and cannot be resold under the linked community licence.
 
 ## Directory
 

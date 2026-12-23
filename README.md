@@ -19,6 +19,8 @@ LeonidaMP is an independent GTA VI multiplayer platform. Join a roleplay city, h
 
 [Installation and 53 resources](https://github.com/sixm-qbcore/sixm-qbcore/tree/main/resources) · [Credits and licences](https://github.com/sixm-qbcore/sixm-qbcore/blob/main/LICENSING.md)
 
+**[Community licence](LICENSING.md)** · No resale of covered LeonidaMP material. Credit is required for reuse. Software keeps its own licences.
+
 ## Build 10002 · LeonidaMP 1.1.1
 
 [Try LeonidaOS](https://sixm.run/en/phone) · [23 phone previews](previews/10002/phone/) · [Release notes](https://sixm.run/en/releases/10002)
