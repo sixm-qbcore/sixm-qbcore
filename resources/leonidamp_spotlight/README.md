@@ -4,8 +4,6 @@
 
 Focus: hold a key, look at a door, a vehicle, a person, an object or a spot, and pick what to do with it. A small square in the middle of the screen turns red when something answers; the list stands beside it. Other resources add their own things. Written for LeonidaMP.
 
-Feature ideas: HEADKNOCKA-HOUSING / HEADKNOCKA-TARGET by HEADKNOCKA Scripts (Gutta), with permission; the code is our own.
-
 ## Installation
 
 Copy the folder to the server's resources, then `refresh` and `start leonidamp_spotlight`.

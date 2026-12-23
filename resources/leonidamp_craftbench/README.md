@@ -6,8 +6,6 @@ Benches where players make and mend legal, everyday things from materials: a rep
 
 A piece takes its time at the bench. Its materials are taken when it is finished and the product comes in the same moment, so stopping, walking away or a crash costs nothing.
 
-Written for LeonidaMP. The shape of a recipe and the check of recipes from other scripts are adapted from Phantom Inventory by BlckPhantom (Zach Insco, MIT, commit 7d209381): see `LICENSE-phantom.txt` and the head of `rules.luau`. Some of the pictures in `ui/items` can be Phantom Inventory's too, unchanged; they come from the core with the others.
-
 ## Installation
 
 Start it after the core, the library and the bridge. No bench is on the map at first. In the game, as staff, stand where one should be:

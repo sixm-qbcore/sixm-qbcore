@@ -199,11 +199,4 @@ on("leonidamp:residence:log", function(id, actor, action, detail) end)
 Its tables are its own (`leonidamp_residence_*`), made at the first start. Without the resource the doors are as the game has
 them, and storages and homes wait untouched for its return.
 
-## Credit
-
-Feature ideas: HEADKNOCKA-HOUSING by HEADKNOCKA Scripts (Gutta), with permission; the code is our own.
-
-## Credits
-
-Feature ideas: HEADKNOCKA-HOUSING / HEADKNOCKA-TARGET by HEADKNOCKA Scripts (Gutta), with permission; the code is our own.
 The names of the furniture models are from the list of objects of [Kerosene](https://github.com/ACDevkit/Kerosene) (MIT licence, `LICENSE-objects.txt`).

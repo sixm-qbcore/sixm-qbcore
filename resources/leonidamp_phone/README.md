@@ -112,6 +112,4 @@ One account for each character, made at the first start or later: an @handle nob
 
 The page is loaded once and rests while the phone is away; only a running timer, alarm or call goes on. The server works when a phone asks, looks at running calls once a second and at due reminders once a minute.
 
-## Credits
-
-The phone in the hand, controller steps and parts of the camera and call logic follow HEADKNOCKA Phone Lite by HEADKNOCKA Scripts, used with permission. Barlow: SIL Open Font License.
+Barlow: SIL Open Font License.

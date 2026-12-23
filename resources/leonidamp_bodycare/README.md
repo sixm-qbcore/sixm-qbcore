@@ -99,4 +99,4 @@ A hit writes one note; the platform's 25 ms are never waited for. One timer for 
 
 ## Provenance
 
-The six parts, finding one from a bone, hits as the source of wounds and bleeding by chance are adapted from Phantom Inventory by BlckPhantom (Zach Insco), commit 7d209381, MIT: see `LICENSE-phantom.txt`. The figure in `ui/body` is the one of `leonidamp_core`'s inventory, made with MakeHuman's body (CC0 1.0; see `packaging/item-art/figure`): `python packaging/ui-kit/bodycare_figure.py` makes the masks and `places.js` from its layers, and the page's own colours shine through. Run it again whenever that figure changes. The page, the rules of treatment and the tests are LeonidaMP's own.
+The figure in `ui/body` is the one of `leonidamp_core`'s inventory, made with MakeHuman's body (CC0 1.0; see `packaging/item-art/figure`): `python packaging/ui-kit/bodycare_figure.py` makes the masks and `places.js` from its layers, and the page's own colours shine through. Run it again whenever that figure changes. The page, the rules of treatment and the tests are LeonidaMP's own.
