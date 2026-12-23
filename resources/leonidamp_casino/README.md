@@ -14,7 +14,7 @@ The ledger lives in character metadata under `casino`. On restart the resource r
 and retries outstanding winnings when the character loads. A full inventory keeps the prize at the cage.
 Preserve this resource's store alongside character data when moving a company-owned casino.
 
-Adapted from [XEL 1.0.0](https://github.com/xel-framework/xel/tree/717583a/resources/xel_casino)
+See the [source notices](../NOTICE.md) for the components adapted
 under [LGPL-3.0-or-later](../../../third_party/rp/LICENSE) with the [GPL terms](../../../third_party/rp/LICENSE.GPL).
 The LeonidaMP edition uses its own SDK, event names, atomic exchanges, focus handling and UI theme.
 The bundled Barlow and Barlow Condensed fonts include their SIL Open Font License files under `ui/fonts`.

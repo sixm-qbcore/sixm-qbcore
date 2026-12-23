@@ -4,7 +4,7 @@
 
 Tools for the server's developers, in the core's own menu: resources and missing dependencies, a live error log, restarts from a fixed list, measurements, server facts and trials that resources offer. It runs no code and no command that somebody typed. It has no powers over players: those, bans, reports and logs belong to `leonidamp_staff`, `leonidamp_report` and `leonidamp_bug`.
 
-The idea of a developer menu comes from the XEL framework v1.1.0 (LGPL-3.0-or-later). The code is LeonidaMP's own.
+See the [resource notices](../NOTICE.md).
 
 ## Installation
 

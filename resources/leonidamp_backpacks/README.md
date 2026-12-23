@@ -4,7 +4,7 @@
 
 Bags with room of their own. An item (`lm_daypack`, `lm_haulbag`) is always an empty bag: using it puts it on. A bag that is worn has 40 slots and 50 kg by default. It can be put on the ground with everything in it, picked up by someone with a free back, handed to somebody who agrees, or taken from somebody who is defenceless or not looking.
 
-Parts are adapted from the bag resource of the XEL framework v1.1.0 (LGPL-3.0-or-later, https://github.com/xel-framework/xel, commit 84750049091bd86f99dfefd19fcbc5c56f82f8b6): the rules for taking somebody's bag, the clips and the model of the haul bag. How a bag is kept and settled, the bags on the ground, handing over, searching, texts and items are our own.
+See the [source notices](../NOTICE.md) for adapted components and licence terms.
 
 ## Installation
 

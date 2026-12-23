@@ -4,7 +4,7 @@
 
 A trunk and a glovebox for every vehicle, as large as its class. What is inside goes where the vehicle goes: garage, impound, sale, restart. Vehicles without papers have a trunk that lasts as long as they do.
 
-Parts are adapted from the trunk resource of the XEL framework v1.1.0 (LGPL-3.0-or-later, https://github.com/xel-framework/xel, commit 84750049091bd86f99dfefd19fcbc5c56f82f8b6): the list of which vehicle is of which class, and the boot. How a vehicle is told from another, access, taking a view away, texts and tests are our own.
+See the [source notices](../NOTICE.md) for adapted components and licence terms.
 
 ## Installation
 

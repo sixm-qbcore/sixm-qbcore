@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Tells staff, in the server's log, when something runs that works against LeonidaMP. By itself it stops nothing. The idea of looking for the platform's own resources comes from XEL v1.1.0 (LGPL-3.0-or-later); the code is LeonidaMP's own.
+Tells staff, in the server's log, when something runs that works against LeonidaMP. By itself it stops nothing.
 
 It finds:
 
@@ -56,7 +56,7 @@ None.
 
 - A warning about a resource you want: put its name in `ignore`.
 - A warning about a command: the log names the resources. The first by name gets it. Rename the command in one of them, or stop one.
-- Nothing about the original XEL resources: it does not look for them by name. LeonidaMP's installer refuses their folders. Put in by hand, they show when they have a command that one of ours has too, which is so for most of them. One without such a command is not seen.
+- The check looks for conflicting commands, not resource names. It cannot detect a conflict without a shared command.
 - Nothing about another foreign resource: a script can't list what runs on build 196. It asks for the names it knows, reads the owners of commands, and hears of what starts after it. A foreign resource with an unknown name and no command, started before it, stays unseen until it is restarted.
 - Two resources that register the same type of place are not seen here: the platform has no list of them, and `leonidamp_core` keeps the last one and tells nobody. `python packaging/tests/ecosystem_check.py` finds that in the files.
 

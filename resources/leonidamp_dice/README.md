@@ -1,6 +1,6 @@
 # LeonidaMP Dice pilot
 
-Based on [XEL](https://github.com/xel-framework/xel). The existing SDK, settings and language strings remain in use. Keep the RP license and notices with the package.
+The existing SDK, settings and language strings remain in use. Keep the RP license and notices with the package.
 
 The server registers /roll and /coin via the existing SDK. It retains the shared throw cooldown and character checks. The server chooses the result. The default audience includes the actor and active characters in the same zone within 20 metres.
 

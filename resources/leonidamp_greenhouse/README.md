@@ -4,7 +4,7 @@
 
 Invented glowing contraband: plants that grow on the server's clock, benches that turn them into something else, peddlers and collectors, and police who seize it. No plant, thing or blend stands for a real one, and there are no real quantities or instructions.
 
-Written for LeonidaMP. Two ideas come from the grow resource of the XEL framework v1.1.0 (LGPL-3.0-or-later, https://github.com/xel-framework/xel): growth follows the server's clock, and a receipt with the character settles a harvest after a crash. The code, items, blends, texts and database are our own.
+Growth follows the server clock. A character receipt helps settle a harvest after a crash.
 
 ## Installation
 
