@@ -22,7 +22,9 @@
 <script src="main.js" defer></script>
 <script src="drive.js" defer></script>
 <script src="characters.js" defer></script>
-<script src="inventory.js" defer></script>
+<script src="items/pictures.js" defer></script>
+<script src="inventory/figure.js" defer></script>
+<script src="inventory/app.js" defer></script>
 <script src="edit.js" defer></script>
 <script src="blips.js" defer></script>
 <script src="menus.js" defer></script>
@@ -39,12 +41,60 @@
 <section id="progress" class="card" role="progressbar" hidden></section>
 
 <section id="death" class="screen" hidden></section>
-<section id="inventory" class="screen" hidden></section>
+<div id="inventory">
+<!-- The inventory: made from the page of Phantom Inventory by BlckPhantom (MIT, inventory/LICENSE-phantom.txt), joined to the
+     core; the arrangement and the look are ours. inventory/app.js finds everything here by its id. -->
+<div id="veil"></div>
+<main id="stage" class="screen" hidden>
+  <header id="top">
+    <div class="brand"><img src="leonidamp.png" alt=""><div><h1>INVENTORY</h1><small>LeonidaMP</small></div></div>
+    <nav id="nav" aria-label="Pages">
+      <kbd>Q</kbd>
+      <div class="tabs">
+        <button type="button" data-page="inventory" class="on">INVENTORY</button>
+        <button type="button" data-page="health">HEALTH<i id="hurtdot" hidden></i></button>
+        <button type="button" data-page="crafting">CRAFTING</button>
+      </div>
+      <kbd>E</kbd>
+    </nav>
+    <label class="find"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg><input id="find" type="text" placeholder="Find an item" maxlength="30" autocomplete="off" spellcheck="false"></label>
+    <button type="button" id="shut" data-shut="1" aria-label="Close"><svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="2"><path d="M1 1l12 12M13 1L1 13"/></svg></button>
+  </header>
+
+  <!-- What the chosen page shows: the person with what they wear, their health, or the recipes. -->
+  <section id="left" class="pane" aria-label="You">
+    <div id="scan">
+      <svg class="plinth" width="320" height="104" viewBox="0 0 320 104" aria-hidden="true"><path class="face" d="M56 0h208l52 62H4z"/><path class="lines" d="M43 15h234M29 32h262M125 0l-17 62M195 0l17 62"/><radialGradient id="foot"><stop style="stop-color:var(--shade)"/><stop offset="1" style="stop-color:var(--shade)" stop-opacity="0"/></radialGradient><g fill="url(#foot)"><ellipse cx="196" cy="38" rx="38" ry="10"/><ellipse cx="112" cy="27" rx="38" ry="9"/></g><path class="front" d="M4 62h312v38H4z"/><path class="edge" d="M4 62h312v4H4z"/><path class="bars" d="M18 80h26v4H18zM48 80h14v4H48zM66 80h7v4h-7z"/></svg>
+      <div id="body" aria-hidden="true"><img src="inventory/art/body/body.webp" alt="" draggable="false"></div>
+      <svg id="hits" viewBox="0 0 336 560" aria-hidden="true"></svg>
+      <div id="marks"></div>
+    </div>
+    <div id="gear"></div>
+    <div id="vitals" hidden></div>
+    <div id="craft" hidden></div>
+  </section>
+
+  <section id="mid" class="pane" aria-label="Pockets and bag">
+    <div class="box" id="me"></div>
+    <div class="box" id="bag"></div>
+    <div id="hot"></div>
+  </section>
+
+  <section id="right" aria-label="Near you">
+    <div id="near" class="pane"><div id="where"></div><div class="box" id="other"></div></div>
+    <div id="card" class="pane"></div>
+  </section>
+
+  <footer><b>DRAG</b> move <b>SHIFT+CLICK</b> quick move <b>CTRL+DRAG</b> half <b>DOUBLE-CLICK</b> use <b>1-5</b> to a hotkey <b>ESC</b> close</footer>
+</main>
+
+<div id="ghost" hidden></div>
+<div id="peek"></div>
+</div>
 <section id="edit" hidden></section>
 <section id="dialog" class="screen" role="group" aria-labelledby="dialog-title" hidden></section>
 <section id="characters" class="screen" hidden></section>
 <div id="news" aria-live="polite"></div>
 <div id="notes" role="status" aria-live="polite"></div>
-<div id="drag" aria-hidden="true"></div>
 </body>
 </html>

@@ -1,5 +1,7 @@
 if type(SetNuiFocus)~="function" or type(RegisterNUICallback)~="function" or type(SendNUIMessage)~="function" then return end
 local current
+-- Kept from the game while a table is open. The page hears the controller from the platform itself: while a page has the
+-- focus no button is told to a script.
 local keys={"a","b","x","y","up","down","left","right","lb","rb"}
 local function hud(active)
     if type(call)=="function" then LM.core.clearScreen("leonidamp_casino",active) end
@@ -37,10 +39,6 @@ end)
 RegisterNUICallback("ready",function(_,reply)
     reply({ok=true})
     LM.network.send("leonidamp_casino:ready")
-end)
-LM.lifecycle.listen("tick",function()
-    if not current or type(input.pad_pressed)~="function" then return end
-    for _,k in keys do if input.pad_pressed(k) then SendNUIMessage({pad=k}) end end
 end)
 LM.lifecycle.every(700,function()
     if not current or type(IsNuiFocused)~="function" or IsNuiFocused() then return end

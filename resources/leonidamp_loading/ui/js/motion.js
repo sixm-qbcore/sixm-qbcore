@@ -40,16 +40,18 @@ const Motion = (() => {
     const el = root();
     if (!el?.classList.contains('is-open')) return done?.();
     el.classList.replace('is-open', 'is-closing');
+    const panel = el.querySelector('.panel, .m-pop');
     let over = false;
+    const ended = (e) => { if (e.target === panel) finish(); };
     const finish = () => {
       if (over) return;
       over = true;
+      panel?.removeEventListener('animationend', ended); // the panel stays for the next opening
       el.classList.remove('is-closing');
       done?.();
     };
-    const panel = el.querySelector('.panel, .m-pop');
     if (reduced() || !panel) return finish();
-    panel.addEventListener('animationend', (e) => { if (e.target === panel) finish(); });
+    panel.addEventListener('animationend', ended);
     setTimeout(finish, 300); // if animationend never comes
   }
 

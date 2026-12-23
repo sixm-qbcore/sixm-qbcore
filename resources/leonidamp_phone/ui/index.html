@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-motion="full" data-form="cover">
+<head>
+<meta charset="utf-8">
+<title>LeonidaOS</title>
+<link rel="stylesheet" href="os/os.css">
+<link rel="stylesheet" href="shell/shell.css">
+<link rel="stylesheet" href="apps/talk.css">
+<link rel="stylesheet" href="apps/media.css">
+<link rel="stylesheet" href="apps/city.css">
+<link rel="stylesheet" href="apps/estate.css">
+<link rel="stylesheet" href="apps/account.css">
+<link rel="stylesheet" href="apps/tools.css">
+<link rel="stylesheet" href="apps/trades.css">
+<link rel="stylesheet" href="apps/games.css">
+<script src="os/core.js" defer></script>
+<script src="os/kit.js" defer></script>
+<script src="os/input.js" defer></script>
+<script src="shell/icons.js" defer></script>
+<script src="shell/art.js" defer></script>
+<script src="shell/island.js" defer></script>
+<script src="shell/shell.js" defer></script>
+<script src="shell/settings.js" defer></script>
+<script src="apps/account.js" defer></script>
+<script src="apps/talk.js" defer></script>
+<script src="apps/media.js" defer></script>
+<script src="apps/city.js" defer></script>
+<script src="apps/estate.js" defer></script>
+<script src="apps/tools.js" defer></script>
+<script src="apps/trades.js" defer></script>
+<script src="apps/games.js" defer></script>
+<script src="os/boot.js" defer></script>
+</head>
+<body>
+<!-- Everything a message brings goes in as text, never as markup. -->
+<div id="device" hidden>
+  <div id="frame" aria-hidden="true"></div>
+  <button id="foldkey" type="button" tabindex="-1"></button>
+  <main id="screen">
+    <div id="wall"></div>
+    <section id="home" data-layer="1"></section>
+    <section id="apps"><button id="divider" type="button" tabindex="-1"><i></i></button></section>
+    <section id="lock" data-layer="30"></section>
+    <section id="over"></section>
+    <header id="status"></header>
+    <div id="island"></div>
+    <section id="keys" data-layer="80"></section>
+    <div id="toast" role="status"></div>
+    <button id="bar" type="button" tabindex="-1" aria-label="Home"><i></i></button>
+  </main>
+</div>
+</body>
+</html>

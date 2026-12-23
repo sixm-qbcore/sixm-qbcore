@@ -2,21 +2,39 @@
 
 ## Purpose
 
-The phone: messages, contacts, voice calls, public tweets, group chats, balances, and shortcuts to other resources such as banking, garages, taxi, jobs and bills. Six items are phones. They all do the same.
+LeonidaOS, a phone that folds. Closed it is a small phone; open it shows a list and its detail, or two apps side by side. A first start with language, look and a Leonida ID; lock screen, home screen with widgets, a small island for what is going on, controls, notices, search, open apps, and these apps: Phone, Messages, Contacts, Mail, Chirps, Camera, Photos, Wallet, Bills, Market, Taxi, Work, SOS, Identity, Radio, Homes, Cars, Maps, Health, Trades, Leonida ID, Clock, Calculator, Calendar, Notes, Reminders, Weather, Compass, Tips, four games and Settings. Six items are phones; the number and everything on it belong to the character.
 
 ## Installation
 
 It is part of the LeonidaMP package. By hand: copy the folder to the server's resources, then `refresh` and `start leonidamp_phone`. The tables in the database are made at the first start.
 
+Updating from version 1: numbers, contacts, messages, tweets (now Chirps), groups and invitations stay, in the same tables. Photos of the old Gallery were kept on each player's PC; Photos > Albums > "Photos from your old phone" opens them. The old camera could also take a picture from a file; this one takes photos of the game only.
+
 ## Dependencies
 
 `leonidamp_core`, `leonidamp_lib`, `leonidamp_bridge`.
 
-Optional: the platform's `voice` for calls, and `leonidamp_banking`, `leonidamp_garage`, `leonidamp_taxi`, `leonidamp_jobs`, `leonidamp_jobcenter`, `leonidamp_bills`, `leonidamp_ads`, `leonidamp_id` and `leonidamp_incidents`, each for its own app.
+Optional, each for its own app, which isn't shown without it: `voice` (calls), `leonidamp_banking`, `leonidamp_bills`, `leonidamp_ads`, `leonidamp_taxi`, `leonidamp_jobs`, `leonidamp_jobcenter`, `leonidamp_incidents`, `leonidamp_id`, `leonidamp_radio`, `leonidamp_garage`, `leonidamp_residence`, `leonidamp_bodycare`, `leonidamp_report`.
 
 ## Configuration
 
-None. There is no `config.luau`. `leonidamp_shops` sets the prices of the phones.
+`config.luau`. An update leaves it as you made it.
+
+| Setting | Meaning |
+|---|---|
+| `locale` | `"en"`, `"fr"`, or nil for the server's language |
+| `ring` | Seconds a call rings (25) |
+| `contacts`, `groups`, `members` | Most contacts (100), own groups (10), people invited to a group (24) |
+| `message` | Most characters of a message or a chirp (300) |
+| `photos` | Most photos of a character (24), up to about 0.2 MB each in the database |
+| `days` | Messages, chirps and chats are deleted after so many days (30) |
+| `transfer` | Most in one payment from the phone (250000) |
+| `share` | Metres to somebody who gets your number (4) |
+| `look.theme`, `look.wall`, `look.side` | What a new phone looks like: `"dark"`, `"light"` or `"auto"`; the wallpaper (`leonida`, `dusk`, `ocean`, `mangrove`, `neon`, `storm`, `sand`, `graphite`, `aurora` and more); the side of the screen. Players change it in Settings |
+| `show` | `"game"`: beside the game, with the mouse. `"hand"`: the screen of the phone in the character's hand. Players may choose |
+| `off` | Apps nobody gets, by id: `{ "chirps", "serpent" }` |
+
+`leonidamp_shops` sets the prices of the phones.
 
 ## Items
 
@@ -29,13 +47,11 @@ None. There is no `config.luau`. `leonidamp_shops` sets the prices of the phones
 | `leonida_phone_neon` | Neon Strip | 190 g |
 | `leonida_phone_marlin` | Marlin Max | 225 g |
 
-The number, contacts and messages belong to the character, not to the item. Build 196 can't change the phone in the hand, so they all look alike there.
-
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `/phone [app]` | Opens the phone, or one app: `tweets`, `groups`, `camera`, `gallery`, `bank`, `garage`, `jobs`, `dispatch`, `ads`, `contacts` or `messages` |
+| `/phone [app]` | Opens the phone, or one app: `tweets`, `groups`, `camera`, `gallery`, `bank`, `garage`, `jobs`, `dispatch`, `ads`, `contacts`, `messages`, or the id of any app |
 | `/answer` | Takes a call |
 | `/hangup` | Ends, cancels or declines a call |
 
@@ -43,45 +59,59 @@ Everyone may use them. You need a phone in your pockets, and you can't be down o
 
 ## Key bindings
 
-None of its own. The core's F1 menu has the phone and several of its apps.
+The core's M key takes the phone out and puts it away; its F1 menu has the phone and several apps. While it is out: arrows and Enter, Backspace for back, Escape for back and away, or the mouse. The key at the side of the phone folds it. Controller: D-pad, A, B for back, X home, Y notices, LB and RB for the tab beside, right stick scrolls.
 
 ## Exports
 
-Server side: `call("leonidamp_phone", "hasPhone", source)` returns `true` when that player carries any phone.
+Server side, `call("leonidamp_phone", name, ...)`:
+
+| Export | Answer |
+|---|---|
+| `hasPhone(source)` | Whether that player carries any phone |
+| `number(citizenid)`, `owner(digits)` | What is known at once, or nil |
+| `notify(citizenid, {app, title, text, params})` | A notice, kept while they are away |
+| `mail(citizenid, {from, subject, body})` | A letter in Mail |
+| `account(citizenid)`, `byHandle(handle)` | The Leonida ID of a character, or nil |
+| `open(source, app, params)` | The phone comes out at that app |
+| `island(source, id, spec)` | Something that is going on, on the island; without `spec` it goes |
+| `cityEvent({id, title, start, finish, note})`, `removeCityEvent(id)` | A date in everybody's calendar |
+| `addApp(def)`, `removeApp(id)`, `hasApp(id)` | An app of another resource |
+
+How apps are made is in `docs/APPS.md`.
 
 ## Events
 
 | Event | Way | Meaning |
 |---|---|---|
-| `leonidamp:phone:bank` | server, local | Asks banking for a transfer or the history |
-| `leonidamp:phone:post`, `leonidamp:phone:bills`, `leonidamp:phone:dispatch` | server, local | Asks ads, bills or jobs to go on |
+| `leonidamp:phone:ready` | server, local | The phone answers |
+| `leonidamp:phone:answer` | server, local | A partner's answer to the phone (`phoneAsk`) |
+| `leonidamp:phone:homes` | server, local | Asks homes for a page, a waypoint or the locks |
+| `leonidamp:phone:bank`, `leonidamp:phone:post`, `leonidamp:phone:bills`, `leonidamp:phone:dispatch` | server, local | Of version 1. The partners still hear them; this phone doesn't need them |
 | `leonidamp:phone:status` | server to game | The state of a call, for the core's page |
-| `leonidamp:phone:launch` | server to game | Opens a command or a place of another resource |
 
 ## Persistence
 
-In the server's database, in tables that start with `phone_`: numbers, contacts, messages, tweets, groups and their chats. Messages, tweets and group chats go after 30 days. Numbers, contacts and groups stay.
+In the server's database, in tables that start with `phone_`. Numbers, contacts, groups, photos, notes and settings stay; messages, chirps, chats and mail go after `days`.
 
-Limits for each character: 100 contacts and 10 groups of their own. A group takes 24 invited members.
+## Leonida ID and Cloud
+
+One account for each character, made at the first start or later: an @handle nobody else has, a name, a photo, and a passcode of 4 or 6 digits if they like. By @handle people find, message, call, pay and write letters to each other, as far as each one allows it. The passcode is kept as a salted hash; players should still not use a real one. Find people shows a live place only when both agree, and says on the island that somebody can see you.
 
 ## Troubleshooting
 
 - "You need a phone and must be free to use it.": no phone item, or the character is down or in handcuffs.
 - "Phone storage unavailable.": the database didn't answer. The console says why after `phone database:`.
-- "Voice unavailable or in a different zone.": the platform's `voice` resource doesn't run, or the two players are in different zones.
-- "This service is not running." or an app that is unavailable: start that app's resource.
-- Camera and Gallery only show a page called "Local photos": the server stores no pictures.
+- An app is missing: its partner resource doesn't run, `off` names it, or the player switched it off in Settings > Apps.
+- The phone in the hand doesn't show the page: that game can't do it; set it back to "Beside the game" in Settings > Display.
 
 ## Testing
 
-`node packaging/tests/leonidamp_simulation/run.mjs --only golden` compares its menus and queries with a recorded run. This is a simulation. Calls have to be tried in the game by two players.
+`node packaging/tests/leonidamp_simulation/run.mjs --only phone` starts the real server engine with players over the network. `node packaging/phone-demo/serve.mjs` shows the phone in a browser with made-up data. Neither is the game: calls with voice, the camera, the phone in the hand and frame rate have to be tried there.
 
 ## Performance considerations
 
-The server works when a phone is used. Once a second it looks at the calls that are going on, and once an hour it deletes old messages. Lists are short: at most 30 lines of a chat at a time.
+The page is loaded once and rests while the phone is away; only a running timer, alarm or call goes on. The server works when a phone asks, looks at running calls once a second and at due reminders once a minute.
 
-## Changes since 0.4.2
+## Credits
 
-- Five more phones. Each opens the same phone: number, contacts and messages belong to the character, and nothing saved has changed.
-- `hasPhone(source)` tells other resources whether a player carries any of them.
-- The Dispatch app shows people on duty the open calls of `leonidamp_incidents`.
+The phone in the hand, controller steps and parts of the camera and call logic follow HEADKNOCKA Phone Lite by HEADKNOCKA Scripts, used with permission. Barlow: SIL Open Font License.

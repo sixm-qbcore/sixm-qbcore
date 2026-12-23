@@ -31,6 +31,7 @@ Config.text = {
 		helpStruggle = "Tries to get out of the rope",
 
 		tieWhom = "Tie up whom?",
+		tieThem = "Tie up",
 		untieWhom = "Untie whom?",
 		down = "down",
 		askTitle = "Let yourself be tied up?",
@@ -75,6 +76,7 @@ Config.text = {
 		helpStruggle = "Essaie de se libérer de la corde",
 
 		tieWhom = "Attacher qui ?",
+		tieThem = "Attacher",
 		untieWhom = "Détacher qui ?",
 		down = "à terre",
 		askTitle = "Vous laisser attacher ?",

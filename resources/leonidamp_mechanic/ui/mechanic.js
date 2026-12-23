@@ -1,6 +1,6 @@
 // The job sheet as the server tells it. Nothing is worked out here: what is pressed goes to the server, what it answers is drawn.
 //
-// To the page:    {sheet, state} opens it, {state} changes it, {pad: "a"} a button of the controller, {close: true}
+// To the page:    {sheet, state} opens it, {state} changes it, {pad: "a"} or the platform's {type: "sixm-controller", action} a button of the controller, {close: true}
 // From the page:  do {id, what, a, b}: pick (line, option), repair (on), labour (amount), quote, withdraw, end
 //                 and for the camera: view (name), turn (degrees, degrees), zoom (1 or -1), fold
 //
@@ -261,6 +261,8 @@
   const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyQ: 'back', KeyE: 'line', PageUp: 'back', PageDown: 'line', Tab: 'after', Enter: 'send', NumpadEnter: 'send', Escape: 'fold', Space: 'do', Delete: 'end' };
   const TURN = { KeyA: ['turn', -8, 0], KeyD: ['turn', 8, 0], KeyW: ['turn', 0, 5], KeyS: ['turn', 0, -5], NumpadAdd: ['zoom', -1], NumpadSubtract: ['zoom', 1] };
   const PAD = { a: 'do', b: 'fold', x: 'line', y: 'send', lb: 'before', rb: 'after', up: 'up', down: 'down', left: 'left', right: 'right' };
+  // What the platform tells the page that has the focus: {type: "sixm-controller", action}.
+  const CONTROLLER = { accept: 'a', back: 'b', secondary: 'x', tertiary: 'y', page_up: 'lb', page_down: 'rb', up: 'up', down: 'down', left: 'left', right: 'right' };
   addEventListener('keydown', (e) => {
     if (!sheet || e.ctrlKey || e.altKey) return;
     if (TURN[e.code]) { e.preventDefault(); return tell(...TURN[e.code]); }
@@ -302,7 +304,8 @@
     if (m.sheet) return start(m);
     if (!sheet) return;
     if (m.state) { state = m.state; state.at = list(state.at); if (late) state.at[late[0]] = late[1]; draw(); }
-    if (m.pad && PAD[m.pad]) { if (!pad) pad = true; press(PAD[m.pad]); if (sheet) foot(); }
+    const button = m.type === 'sixm-controller' ? Object.hasOwn(CONTROLLER, m.action) && CONTROLLER[m.action] : m.pad;
+    if (button && Object.hasOwn(PAD, button)) { if (!pad) pad = true; press(PAD[button]); if (sheet) foot(); }
   });
   fetch('/ready', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
 })();

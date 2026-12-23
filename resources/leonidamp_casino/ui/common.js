@@ -136,6 +136,8 @@ const C = (() => {
     if (go) move(...go); else if (k === 'do') press();
   }
   const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Enter: 'do', NumpadEnter: 'do', Space: 'main', Escape: 'leave', KeyI: 'info', Backspace: 'undo', Delete: 'clear', KeyR: 'again', KeyD: 'double', KeyF: 'ready', KeyQ: 'less', KeyE: 'more', PageUp: 'less', PageDown: 'more' };
+  // What the platform tells the page that has the focus: {type: "sixm-controller", action}.
+  const CONTROLLER = { accept: 'a', back: 'b', secondary: 'x', tertiary: 'y', page_up: 'lb', page_down: 'rb', up: 'up', down: 'down', left: 'left', right: 'right' };
   const PAD = { a: 'do', b: 'leave', x: 'undo', y: 'ready', lb: 'less', rb: 'more', up: 'up', down: 'down', left: 'left', right: 'right' };
   addEventListener('keydown', (e) => {
     if (!table || e.ctrlKey || e.altKey || e.target.tagName === 'INPUT' && !/^(Enter|NumpadEnter|Escape|ArrowUp|ArrowDown)$/.test(e.code)) return;
@@ -206,7 +208,8 @@ const C = (() => {
       hints();
     }
     if (m.told) { told(m.told, m.good); game.refused?.(); }
-    if (m.pad && PAD[m.pad]) { if (!pad) { pad = true; hints(); } key(PAD[m.pad]); }
+    const button = m.type === 'sixm-controller' ? CONTROLLER[m.action] : m.pad;
+    if (button && PAD[button]) { if (!pad) { pad = true; hints(); } key(PAD[button]); }
   });
   addEventListener('load', () => { if (resource) fetch(`https://${resource}/ready`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {}); });
 

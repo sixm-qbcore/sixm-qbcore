@@ -641,6 +641,37 @@ action("cuffs",{label="Take off handcuffs",icon="fa-unlock",perm="players.freeze
     notice(n,"Staff took your handcuffs off.")
     return true,"Off."
 end})
+action("wounds",{label="Look at their wounds",icon="fa-heart",perm="players.revive",needs="leonidamp_bodycare",run=function(id,n)
+    local body=call("leonidamp_bodycare","wounds",n)
+    if type(body)~="table" then return false,noCharacter end
+    local list={}
+    for _,part in {"head","chest","left_arm","right_arm","left_leg","right_leg"} do
+        local w=body[part]
+        if w then table.insert(list,(part:gsub("_"," "))..": "..tostring(w.level)..(w.bleeding and ", bleeding" or "")) end
+    end
+    if #list==0 then return true,"No wounds." end
+    return true,table.concat(list,". ")..". Heal ends all of them."
+end})
+-- The page of a home is leonidamp_residence's own: from there staff edit it, go there, read what happened and empty it.
+action("homes",{label="Their homes",icon="fa-home",perm="rp.view",needs="leonidamp_residence",run=function(id,n)
+    local me,x=X.getPlayer(id),X.getPlayer(n)
+    if not me then return false,"Choose a character first." end
+    if not x then return false,noCharacter end
+    if not me:can("admin.homes") then return false,"LeonidaMP doesn't let your group look after homes." end
+    local homes=inputTable(call("leonidamp_residence","homesOf",x.citizenid))
+    if #homes==0 then return false,"They have no home, and no key to one." end
+    log(id,"looked at the homes of",label(n))
+    LM.events.thread(function()
+        local rows={}
+        for _,home in homes do
+            table.insert(rows,{label=home.name,value=home.id,icon=home.mine=="own" and "home" or "key",right="#"..home.id,
+                description=home.mine~="own" and "Has a key" or home.state=="rented" and "Rents it" or "Owns it"})
+        end
+        local pick=me:menu({title="Homes of "..x.fullname,items=rows,near=false})
+        if pick and me.source then emit("leonidamp:phone:homes",me.source,me.citizenid,"staff",pick) end
+    end)
+    return data({close=true})
+end})
 route("players.note","players.notes",function(id,a)
     local n=tonumber(a.target)
     local k,line=key(n),text(a.text,400)
@@ -785,8 +816,9 @@ route("audit.search","audit.view",function(_,a)
     local x=n and X.getPlayer(n)
     if not x then return false,"Give the server ID of someone online with a character." end
     local rows=x:getTransactions(accounts[a.category] and a.category or nil,60)
+    if not rows then return false,"The database has not saved everything of them yet. Try again in a moment." end
     local lines={}
-    for i,row in ipairs(rows or {}) do
+    for i,row in ipairs(rows) do
         local amount=row.delta or 0
         lines[i]=string.format("%s  %-5s %s$%d  →  $%d  %s",os.date("!%m/%d %I:%M %p",row.at or 0),
             tostring(row.account),amount<0 and "-" or "+",math.abs(amount),row.balance or 0,tostring(row.reason or ""))

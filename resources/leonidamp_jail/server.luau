@@ -1,4 +1,11 @@
 local field="leonidamp_jail"
+-- Words that came later: a config.luau from an earlier version lacks them.
+for language,words in {en={send="Send to jail",minutes="Minutes",reason="What for"},fr={send="Envoyer en prison",minutes="Minutes",reason="Motif"}} do
+    for key,value in words do
+        local own=Config.text[language]
+        if own and own[key]==nil then own[key]=value end
+    end
+end
 local text=LM.messages(function() return Config.text[LM.locale(Config.locale)] end,Config.text.en)
 local function tell(p,key,args,kind,ms) LM.ui.notify(p,text(key,args),kind,ms) end
 local function reject(p,key,args)
@@ -57,11 +64,17 @@ local function minutes(s) return math.max(1,math.ceil(s.remaining/60)) end
 local function serialize(s)
     return {left=math.max(0,math.ceil(s.remaining)),by=s.officer,reason=s.reason,jail=s.cell}
 end
+-- The time left, beside the camera of their phone (leonidamp_phone). Said again each minute: it stands still while they are down.
+local function clock(p,s)
+    if not p.source then return end
+    pcall(call,"leonidamp_phone","island",p.source,"jail",s and {kind="timer",icon="lock",title=text("jail"),text=s.reason,["until"]=os.time()+math.ceil(s.remaining)} or nil)
+end
 local function attach(p,data,grace)
     local t=now()
     local s={person=p,remaining=data.left,cell=data.jail,reason=tostring(data.reason),officer=tostring(data.by),
         previous=t,checkpoint=data.left,minute=math.ceil(data.left/60),recall=t+grace,escapes=0,disarm=0}
     records[p.citizenid]=s
+    clock(p,s)
     return s
 end
 local function release(s)
@@ -70,6 +83,7 @@ local function release(s)
     s.releasing=true
     if not LM.character.setMeta(p,field,false) then s.releasing=false return false end
     if records[p.citizenid]==s then records[p.citizenid]=nil end
+    clock(p,nil)
     local pos=p:position()
     local gate=closest(facilities.gates,closest(facilities.cells,pos,s.cell) or pos)
     if gate and current(p) then move(p,gate,true) end
@@ -154,6 +168,7 @@ local function advance(s,time)
     local left=minutes(s)
     if left~=s.minute then
         s.minute=left
+        clock(p,s)
         if left==1 or (Config.tell>0 and left%Config.tell==0) then tell(p,"left",{minutes=left,reason=s.reason}) end
     end
     if s.writing or s.checkpoint-s.remaining<15 then return end
@@ -213,6 +228,7 @@ local function admit(p,q,duration,reason)
     move(q,cell,true)
     tell(q,"youJailed",{name=p.fullname,minutes=duration,reason=reason},"warning",10000)
     if Config.uncuff then LM.character.setMeta(q,"cuffed",false) end
+    if Config.wounds~=false then pcall(call,"leonidamp_bodycare","treat",q.source) end
 end
 local function candidate(p)
     local origin=p:position()
@@ -223,6 +239,15 @@ local function candidate(p)
         if d<minimum then minimum,best=d,peer end
     end
     return best
+end
+local function sentence(p,q,duration,reason)
+    if not check(p,q) then return end
+    local id=q.citizenid
+    if admitting[id] or not LM.events.cooldown(p.source,"jail",Config.pause) then return reject(p,"slowDown") end
+    admitting[id]=true
+    local success,problem=pcall(admit,p,q,duration,reason)
+    admitting[id]=nil
+    if not success then error(problem,0) end
 end
 local function jail(ctx,args)
     local p=ctx.player
@@ -242,14 +267,34 @@ local function jail(ctx,args)
     if (utf8.len(reason) or math.huge)>Config.length then return reject(p,"tooLong",{max=Config.length}) end
     local q=if identifier then LM.players.findPlayer(identifier) else candidate(p)
     if not q then return reject(p,if identifier then "noPlayer" else "nobodyCuffed") end
-    if not check(p,q) then return end
-    local id=q.citizenid
-    if admitting[id] or not LM.events.cooldown(p.source,"jail",Config.pause) then return reject(p,"slowDown") end
-    admitting[id]=true
-    local success,problem=pcall(admit,p,q,duration,reason)
-    admitting[id]=nil
-    if not success then error(problem,0) end
+    sentence(p,q,duration,reason)
 end
+-- The same on somebody in handcuffs they look at, while leonidamp_spotlight runs.
+local function ask(p,q)
+    if not check(p,q) then return end
+    local form=LM.ui.input(p,{title=text("send"),text=q.fullname,fields={
+        {name="minutes",label=text("minutes"),type="number",required=true,min=Config.min,max=Config.max},
+        {name="reason",label=text("reason"),type="text",required=true,min=1,max=Config.length}
+    }})
+    local reason=form and LM.lib.trim(form.reason)
+    if reason and reason~="" then sentence(p,q,form.minutes,reason) end
+end
+local function glance()
+    pcall(call,"leonidamp_spotlight","add",{
+        id="jail",kind="player",distance=2.5,title=text("jail"),
+        options={{id="send",label=text("send"),icon="lock",when=function(source,e)
+            local p,q=LM.player(source),LM.player(e.what.player)
+            return p~=nil and q~=nil and p.job.type==Config.type and p.job.onDuty==true and p.job.grade.level>=Config.grade
+                and q.metadata.cuffed~=nil and q.metadata.cuffed~=false and not records[q.citizenid]
+        end}},
+        handler=function(source,e)
+            local p,q=LM.player(source),LM.player(e.what.player)
+            if p and q then LM.events.thread(ask,p,q) end
+        end
+    })
+end
+LM.events.on("ready",glance)
+LM.lifecycle.listen("leonidamp:spotlight:ready",glance)
 local function unjail(ctx,args)
     local p,q=ctx.player,args.player
     local privileged=ctx.isConsole or LM.roles.can(p,Config.permission)

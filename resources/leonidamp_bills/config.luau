@@ -53,6 +53,7 @@ Config.text = {
 		notReady = "Bills don't work right now.",
 
 		form = "A bill",
+		write = "Write a bill",
 		who = "For",
 		amount = "Amount",
 		what = "What for",
@@ -118,6 +119,7 @@ Config.text = {
 		notReady = "Les factures ne marchent pas pour l'instant.",
 
 		form = "Une facture",
+		write = "Rédiger une facture",
 		who = "Pour",
 		amount = "Montant",
 		what = "Motif",

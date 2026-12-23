@@ -58,6 +58,19 @@ local function statement(actor,phone)
     end
 end
 
+-- The transfer itself, from the counter or from a phone. True, or nil and why. A timeout is neither: nobody may send again.
+local function settle(actor,dest,name,amount,note,quiet)
+    local receipt={name=name,amount=LM.currency(amount)}
+    local memo=caption("transferReason",{from=actor.fullname,to=name})
+    local sent,reason=ledger.transferMoney(actor,dest,"bank",amount,if note then memo.." ("..note..")" else memo)
+    if not sent then return nil,reason end
+    if not quiet then ui.notify(actor,caption("sent",receipt),"success") end
+    local recipient=LM.players.getPlayerByCitizenId(dest)
+    if recipient then
+        ui.notify(recipient,caption("received",{name=actor.fullname,amount=receipt.amount}),"info")
+    end
+    return true
+end
 local function remit(actor,desk,request)
     local dest=LM.lib.trim(request.to):upper()
     if dest==actor.citizenid then return decline(actor,"same_person") end
@@ -66,14 +79,8 @@ local function remit(actor,desk,request)
     local receipt={name=profile.fullname,amount=LM.currency(request.amount)}
     if not ui.confirm(actor,(desk and "" or "Phone / ")..caption("transfer"),caption("confirmTransfer",receipt)) then return end
     if not valid(actor,desk) then return end
-    local memo=caption("transferReason",{from=actor.fullname,to=receipt.name})
-    local sent,reason=ledger.transferMoney(actor,dest,"bank",request.amount,memo)
+    local sent,reason=settle(actor,dest,receipt.name,request.amount)
     if not sent then return decline(actor,reason) end
-    ui.notify(actor,caption("sent",receipt),"success")
-    local recipient=LM.players.getPlayerByCitizenId(dest)
-    if recipient then
-        ui.notify(recipient,caption("received",{name=actor.fullname,amount=receipt.amount}),"info")
-    end
 end
 
 local cashOps={
@@ -159,7 +166,7 @@ if off or Config.gameAtms==true then
     LM.network.listen("leonidamp_banking:machines",function(source) LM.network.send(source,"leonidamp_banking:machines",true) end)
     local busy={}
     LM.network.limit("leonidamp_banking:machine",4,5000)
-    LM.network.listen("leonidamp_banking:machine",function(source,x,y,z)
+    local function machine(source,x,y,z)
         if busy[source] then return end
         for _,n in {x or false,y or false,z or false} do
             if type(n)~="number" or n~=n or math.abs(n)>1e5 then return end
@@ -176,7 +183,10 @@ if off or Config.gameAtms==true then
             busy[source]=nil
             if not ok then print("error: "..tostring(err)) end
         end)
-    end)
+    end
+    LM.network.listen("leonidamp_banking:machine",machine)
+    -- For leonidamp_spotlight, which knows a machine they look at. The same checks; nothing here can wait.
+    provide("useMachine",machine)
     LM.lifecycle.listen("player_left",function(p) busy[p.id]=nil end)
 end
 
@@ -186,4 +196,75 @@ LM.lifecycle.listen("leonidamp:phone:bank", function(source, citizen, action)
     if action == "transfer" or (action == "history" and LM.events.cooldown(source,"mobileHistory",1)) then
         LM.events.thread(operate, actor, nil, false, action)
     end
+end)
+
+-- What leonidamp_phone asks for somebody with a phone in hand: call("leonidamp_banking","phoneAsk",source,citizenid,what,args,ticket).
+-- True: it is being done, and the event leonidamp:phone:answer(ticket,{value} or {why,words}) follows: an export may not wait. The same functions as the menus use.
+local asks={}
+local function told(err)
+    local key=tostring(err)
+    local words=language().reasons or {}
+    return nil,key,words[key] or Config.text.en.reasons[key]
+end
+-- Who that is, before anything is sent. args {to = citizen id}
+function asks.who(p,args)
+    if type(args.to)~="string" then return told("not_found") end
+    if args.to==p.citizenid then return told("same_person") end
+    local profile,err=LM.players.getCharacter(args.to)
+    if not profile then return told(err) end
+    return {name=profile.fullname}
+end
+-- args {to, amount, note?}: from bank to bank.
+function asks.transfer(p,args)
+    local amount=LM.lib.int(args.amount,1,if Config.transferMax>0 then Config.transferMax else nil)
+    if not amount then return told("invalid_amount") end
+    local note=type(args.note)=="string" and #args.note<=240 and utf8.len(args.note) and LM.lib.trim((args.note:gsub("[%c()]"," "))) or ""
+    local who,err,words=asks.who(p,args)
+    if not who then return nil,err,words end
+    if not mobile(p) then return nil,"no_phone" end
+    if not LM.events.cooldown(p.source,"operation",Config.pause) then return nil,"slow",caption("slowDown") end
+    local sent,reason=settle(p,args.to,who.name,amount,note~="" and note or nil,true)
+    if not sent then return told(reason) end
+    return {name=who.name,amount=amount}
+end
+-- What a line of the journal is, in any language it was written in: kind, who, note.
+local function reading(text,name)
+    for _,dict in Config.text do
+        if text==dict.depositReason then return "deposit" elseif text==dict.withdrawReason then return "withdraw" end
+        local a,b,c=(dict.transferReason or ""):match("^(.-){from}(.-){to}(.*)$")
+        if a and text:sub(1,#a)==a then
+            local rest=text:sub(#a+1)
+            local body,note=rest:match("^(.-) %((.-)%)?$")
+            body=body or rest
+            -- The one of the two that isn't them.
+            if body:sub(1,#name+#b)==name..b then return "sent",body:sub(#name+#b+1),note end
+            local at=#body-#name-#b
+            if at>0 and body:sub(at+1)==b..name then return "got",body:sub(1,at),note end
+            local from,to=body:match("^(.-)"..b:gsub("%p","%%%0").."(.*)$")
+            if from then return "transfer",from.." - "..to,note end
+        end
+    end
+    return nil
+end
+local HISTORY=140 -- lines: what one message to a phone holds
+function asks.history(p)
+    local entries,err=ledger.getTransactions(p,"bank",HISTORY)
+    if not entries then return told(err) end
+    local labels,list=language().movements or {},{}
+    for i,e in entries do
+        local kind,who,note=reading(e.reason,p.fullname)
+        list[i]={at=e.at,delta=e.delta,balance=e.balance,text=not kind and (labels[e.reason] or e.reason) or nil,kind=kind or (e.reason=="salary" and "salary" or nil),who=who,note=note}
+    end
+    return {list=list,more=#list==HISTORY}
+end
+provide("phoneAsk",function(source,citizenid,what,args,ticket)
+ local p=LM.players.getPlayer(source)
+ local fn=type(what)=="string" and asks[what]
+ if not p or p.citizenid~=citizenid or not fn or type(args)~="table" or type(ticket)~="string" then return nil end
+ LM.events.thread(function()
+  local ok,value,why,words=pcall(fn,p,args)
+  if not ok then print("error: phoneAsk "..what..": "..tostring(value)) value,why,words=nil,"other",nil end
+  emit("leonidamp:phone:answer",ticket,{value=value,why=why,words=words})
+ end)
+ return true
 end)

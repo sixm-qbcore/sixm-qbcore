@@ -47,6 +47,9 @@ body:has(.note) #lines{inset-inline-end:calc(4vw + var(--note))}
 #labels{position:fixed;inset:0;overflow:hidden;pointer-events:none}
 #labels .caps{position:absolute;left:0;top:0;opacity:0;padding:calc(.2*var(--r));color:var(--white);font-size:max(14px,var(--r));white-space:nowrap;text-shadow:var(--cast)}
 body:has(.screen:not([hidden])) :is(#task,#labels){visibility:hidden}
+/* The inventory takes the whole screen; a bar that fills stays over it. */
+body:has(#stage:not([hidden])) #hud{visibility:hidden}
+body:has(#stage:not([hidden])) #progress{z-index:65}
 
 /* Needs. The lower left edge stays clear of the map. */
 #status{display:flex;gap:3px;position:absolute;inset-inline-start:2vw;bottom:28vh}
@@ -77,6 +80,9 @@ body:has(.screen:not([hidden])) :is(#task,#labels){visibility:hidden}
 #status .need[data-need=vision][data-state=active]{--tone:var(--plate-fg);background:var(--plate-bg)}
 #status .need[data-need=vision][data-state=active]::after{color:var(--plate-fg)!important}
 #status .need[data-need=vision][data-state=off]{--tone:var(--muted)}
+
+.need .bleeds{position:absolute;top:-.35em;inset-inline-end:-.35em;display:grid;place-items:center;width:1.25em;height:1.25em;background:var(--accent);color:var(--on-accent,var(--white));font-size:max(14px,var(--r))}
+.need .bleeds .icon{width:.95em;height:.95em}
 
 /* The compass of leonidamp_hud: a tape runs behind a fixed red mark. One transform moves it. */
 #roadCompass:not([hidden]){--deg:calc(.11*var(--r));position:absolute;top:var(--road-edge);left:50%;transform:translateX(-50%);display:grid;justify-items:center}

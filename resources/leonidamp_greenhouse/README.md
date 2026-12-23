@@ -24,6 +24,7 @@ Both are on the map with an icon of the core. `/place set` with `blip none` hide
 - `leonidamp_incidents`: planting, harvests, blends and sales may be reported to the police on duty (`Config.alert`). Without it nothing is missing.
 - `leonidamp_jobs` and `leonidamp_rope`: nobody in handcuffs or rope, or down, can do anything here. `leonidamp_jail`: nor can anyone in jail.
 - Seized goods become the core's `evidencebag`, with what it was and a number in it.
+- `leonidamp_residence`: nothing can be put down inside a home. See `homes`.
 - `leonidamp_farm` has the legal crops and the work rounds. Collectors take only what is in `Config.products` here.
 - The goods are ordinary items of the core, so stashes, car storage and backpacks hold them.
 
@@ -43,6 +44,7 @@ Edit `config.luau`, then run `restart leonidamp_greenhouse`. Every line is expla
 | `crowd.radius`, `crowd.limit` | At most this many plants within so many metres, whoever owns them |
 | `worldLimit`, `gap` | Objects on the whole server, and metres between two of them |
 | `blocked` | Places where nothing can be put down |
+| `homes` | `false`: nothing can be put down inside a home of `leonidamp_residence`. `true`: whoever may enter it can |
 | `openHarvest` | Whether others may harvest a ripe plant or empty a finished bench. The owner is told |
 | `clearHours`, `deletedHours`, `abandonedDays` | When a withered plant, the objects of a deleted character and those of an absent one are cleared away. `0`: never |
 | `sweep` | Seconds between two looks for these |

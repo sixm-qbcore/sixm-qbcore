@@ -32,20 +32,23 @@ local function fetch_user(s)
 	local t = os.time()
 	local user = users[p.key]
 	if not user then
-		local row, why = Core.db.one("SELECT id, staff FROM leonidamp_users WHERE license = ?", { p.key })
+		local row, why = Core.db.one("SELECT id, staff FROM leonidamp_users WHERE license = ?", { p.key }, { "license:" .. p.key })
 		if why then
 			return nil, why
 		end
 		user = users[p.key] or row
 	end
 	if user then
-		Core.db.append("UPDATE leonidamp_users SET name = ?, last_seen = ? WHERE id = ?", { p.name, t, user.id })
+		Core.db.touch("seen:" .. user.id, function()
+			return "UPDATE leonidamp_users SET name = ?, last_seen = ? WHERE id = ?", { p.name, t, user.id }
+		end, { "user:" .. user.id })
 	else
 		last_user += 1
 		user = { id = last_user, staff = Core.registry.lowest }
 		Core.db.append(
 			"INSERT INTO leonidamp_users(id, license, name, staff, created_at, last_seen) VALUES(?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
-			{ user.id, p.key, p.name, user.staff, t, t }
+			{ user.id, p.key, p.name, user.staff, t, t },
+			{ "user:" .. user.id, "license:" .. p.key }
 		)
 	end
 	if not Core.shared.groups[user.staff] then
@@ -87,7 +90,8 @@ local function list_characters(s)
 			(SELECT balance FROM leonidamp_accounts a WHERE a.citizenid = c.citizenid AND a.account = 'cash') AS cash,
 			(SELECT balance FROM leonidamp_accounts a WHERE a.citizenid = c.citizenid AND a.account = 'bank') AS bank
 			FROM leonidamp_characters c WHERE c.user_id = ? AND c.deleted_at IS NULL ORDER BY c.id LIMIT ?]],
-		{ s.user.id, math.max(20, Config.characters.slots) }
+		{ s.user.id, math.max(20, Config.characters.slots) },
+		{ "user:" .. s.user.id }
 	)
 	if not rows then
 		return nil, why
@@ -135,6 +139,7 @@ local function send_init(source: number, s)
 		inventoryLayout = Config.inventory.layout,
 		stillView = Config.inventory.stillView ~= false,
 		walk = Config.inventory.walk ~= false,
+		quickKeys = Config.inventory.quickKeys,
 		hudShift = Config.hudShift,
 		drive = Config.speedometer,
 		death = Config.death.enabled,
@@ -556,7 +561,8 @@ net.on("leonidamp:char:delete", function(source, citizenid)
 		return refuse(source, "error.in_use")
 	end
 	-- Hidden, not erased: an admin can bring it back from the database.
-	Core.db.append("UPDATE leonidamp_characters SET deleted_at = ? WHERE citizenid = ?", { os.time(), citizenid })
+	Core.db.append("UPDATE leonidamp_characters SET deleted_at = ? WHERE citizenid = ?", { os.time(), citizenid },
+		{ citizenid, "user:" .. s.user.id, "names" })
 	Core.characters.forget(citizenid)
 	print(`#{source} {s.info.name} deleted their character {citizenid}`)
 	LeonidaMP.thread(show_characters, source, s)

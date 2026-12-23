@@ -39,6 +39,7 @@ end
 local function pin(id)
  local p=online(id)
  if not p then return end
+ emit("leonidamp:taxi:changed",id)
  local ride,task=lookup(id,true),contracts[id]
  local pos
  if ride and ride.phase=="pickup" then pos=ride.stop
@@ -46,6 +47,13 @@ local function pin(id)
  local data=pos and {x=pos.x,y=pos.y,z=pos.z,label=pos.label} or false
  LM.network.send(p.source,"leonidamp_taxi:spot",data)
  if pos and unmarked[p.source]then p:notify(tr("noMarks"),"warning")end
+end
+-- For phones: how the ride of this customer stands, and who waits.
+local function told(r,queue)
+ emit("leonidamp:taxi:changed",r.owner)
+ if queue then
+  for _,p in LM.players.getPlayersByJob(cfg.job,true)do emit("leonidamp:taxi:changed",p.citizenid)end
+ end
 end
 local function meter(r,pos)
  local time=now()
@@ -63,19 +71,25 @@ local function commission(price)
  if not (LM.sdk.shared.jobs[cfg.job] or {}).society then return 0 end
  return math.floor(price*math.clamp(cfg.share,0,100)/100)
 end
-local function transfer(p,r,account)
- if tickets[r.id]~=r or r.processing or not table.find(cfg.accounts,account) then return end
+-- True, or nil, why and the words. quiet: the phone says them itself.
+local function transfer(p,r,account,quiet)
+ local function no(key,words,kind)
+  if not quiet then p:notify(words,kind)end
+  return nil,key,words
+ end
+ if tickets[r.id]~=r or r.processing or not table.find(cfg.accounts,account) then return nil,"slow" end
  r.processing=true
  local cost=amount(r)
  local ok,err=p:transferMoney(r.operator,account,cost,tr("payReason"))
  if not ok and err~="timeout" and err~="not_found" then
   r.processing=nil
-  return p:notify(errorText(err),"error")
+  return no(tostring(err),errorText(err),"error")
  end
  tickets[r.id]=nil
+ told(r)
  if not ok then
   print("Taxi settlement uncertain "..r.owner.." "..r.operator.." "..cost.." "..tostring(err))
-  return p:notify(tr("unsure"),"warning")
+  return no("timeout",tr("unsure"),"warning")
  end
  p:notify(tr("paid",{amount=LM.currency(cost)}),"success")
  local share=commission(cost)
@@ -87,6 +101,7 @@ local function transfer(p,r,account)
   end
  end
  dispatch(r.operator,"earned",{name=r.stop.label,amount=LM.currency(cost),part=LM.currency(share)},"success")
+ return true
 end
 local function collect(p,r)
  if r.dialog or r.processing then return end
@@ -115,6 +130,7 @@ local function notifyDrivers(r)
 end
 local function discard(r)
  tickets[r.id]=nil
+ told(r,r.phase=="queued")
  if r.operator then pin(r.operator)end
 end
 local function requeue(r)
@@ -122,6 +138,7 @@ local function requeue(r)
  r.operator,r.driverName=nil,nil
  r.phase,r.since="queued",now()
  pin(id)
+ told(r,true)
  dispatch(r.owner,"again",nil,"warning")
  notifyDrivers(r)
 end
@@ -132,6 +149,7 @@ end
 local function endTrip(r,p)
  if r.distance<cfg.free then discard(r)return both(r,"tooShort")end
  r.phase="due"
+ told(r)pin(r.operator)
  local bill={name=r.stop.label,amount=LM.currency(amount(r))}
  print("Taxi fare due "..r.owner.." "..r.operator.." "..amount(r))
  if not p then r.warned=true return dispatch(r.operator,"refuses",bill,"warning")end
@@ -151,6 +169,7 @@ function phases.pickup(r,p,d)
  r.phase,r.car,r.update,r.distance="travel",car,now(),0
  meter(r,d:position())
  pin(r.operator)
+ told(r)
  both(r,"started",{start=LM.currency(cfg.start),perKm=LM.currency(cfg.perKm)})
 end
 function phases.travel(r,p,d)
@@ -234,12 +253,16 @@ end)
 LM.lifecycle.every(600000,function()
  for id,q in windows do if now()>=q.reset then windows[id]=nil end end
 end)
-local function available(p)
+local function refused(p)
  local key
  if p.job.name~=cfg.job then key="notDriver"
  elseif not p.job.onDuty then key="offDuty"
  elseif not eligible(p) then key="unable"
  elseif contracts[p.citizenid] or lookup(p.citizenid,true) then key="slowDown" end
+ return key
+end
+local function available(p)
+ local key=refused(p)
  if key then p:notify(tr(key),"error")end
  return key==nil
 end
@@ -262,23 +285,54 @@ local function endpoints(origin)
   end
  end
 end
-local function assign(p)
+-- True, or nil, why, its fields and how to say it.
+local function seek(p)
  local id=p.citizenid
  local q=windows[id]
  if q and q.reset>now() and auto.perHour>0 and q.count>=auto.perHour then
-  return p:notify(tr("enough",{minutes=math.ceil((q.reset-now())/60)}),"warning")
+  return nil,"enough",{minutes=math.ceil((q.reset-now())/60)}
  end
  local pos=p:position()
- if not pos then return end
+ if not pos then return nil,"unable" end
  local a,b,dist=endpoints(pos)
- if not available(p)then return end
- for _,r in tickets do if r.phase=="queued" then return p:notify(tr("lookBusy"),"warning")end end
- if not a then return p:notify(tr("noFares"),"warning")end
+ local key=refused(p)
+ if key then return nil,key,nil,"error" end
+ for _,r in tickets do if r.phase=="queued" then return nil,"lookBusy" end end
+ if not a then return nil,"noFares" end
  if not q or q.reset<=now()then q={count=0,reset=now()+3600} windows[id]=q end
  q.count+=1
  contracts[id]={target=a,destination=b,direct=dist,distance=0,price=tariff(auto,dist),expires=now()+60*auto.minutes}
  pin(id)
  p:notify(tr("fetch",{label=a.label,where=direction(p,a)}),"info",10000)
+ return true
+end
+local function assign(p)
+ local ok,key,args,kind=seek(p)
+ if not ok then p:notify(tr(key,args),kind or "warning")end
+end
+local function cancel(p,r)
+ if tickets[r.id]~=r or r.distance then return nil end
+ discard(r)
+ dispatch(r.operator,"customerGone",{name=r.stop.label},"warning")
+ p:notify(tr("cancelled"))
+ return true
+end
+-- True, or nil, why and how to say it.
+local function hail(p)
+ local id=p.citizenid
+ local who=player(p.source)
+ if not eligible(p) or not who or not who.pos or who.zone~=0 then return nil,"unable","error" end
+ if working(p)then return nil,"youDrive","warning" end
+ if #LM.players.getPlayersByJob(cfg.job,true)==0 then return nil,"nobody","warning" end
+ if not LM.events.cooldown(p.source,"taxi",cfg.pause)then return nil,"slowDown","warning" end
+ serial+=1
+ local pos=who.pos
+ local ticket={owner=id,id=serial,stop={x=pos.x,y=pos.y,z=pos.z,label=p.fullname},phase="queued",since=now()}
+ tickets[serial]=ticket
+ p:notify(tr("called"),"success",8000)
+ notifyDrivers(ticket)
+ told(ticket,true)
+ return true
 end
 local function customer(p)
  local id=p.citizenid
@@ -286,22 +340,17 @@ local function customer(p)
  if r then
   if r.phase=="due" then return collect(p,r)end
   if r.phase=="travel" then return p:notify(tr("meter",{price=display(r)}))end
-  if not p:confirm(tr("cancelSure")) or tickets[r.id]~=r or r.distance then return end
-  discard(r)
-  dispatch(r.operator,"customerGone",{name=r.stop.label},"warning")
-  return p:notify(tr("cancelled"))
+  if p:confirm(tr("cancelSure")) then cancel(p,r)end
+  return
  end
- local who=player(p.source)
- if not eligible(p) or not who or not who.pos or who.zone~=0 then return p:notify(tr("unable"),"error")end
- if working(p)then return p:notify(tr("youDrive"),"warning")end
- if #LM.players.getPlayersByJob(cfg.job,true)==0 then return p:notify(tr("nobody"),"warning")end
- if not LM.events.cooldown(p.source,"taxi",cfg.pause)then return p:notify(tr("slowDown"),"warning")end
- serial+=1
- local pos=who.pos
- local ticket={owner=id,id=serial,stop={x=pos.x,y=pos.y,z=pos.z,label=p.fullname},phase="queued",since=now()}
- tickets[serial]=ticket
- p:notify(tr("called"),"success",8000)
- notifyDrivers(ticket)
+ local ok,key,kind=hail(p)
+ if not ok then p:notify(tr(key),kind)end
+end
+local function giveUp(p,r,task)
+ local id=p.citizenid
+ if task and contracts[id]==task then clearTask(id,"gaveUp","info")return true
+ elseif r and tickets[r.id]==r and r.phase=="pickup" and r.operator==id then p:notify(tr("gaveUp"))requeue(r)return true end
+ return nil
 end
 local function manage(p,r,task)
  local line,name
@@ -314,9 +363,18 @@ local function manage(p,r,task)
  end
  local option={label=tr("giveUp"),icon="cross",value=true,disabled=r~=nil and r.phase=="travel"}
  if not p:menu({title=tr("current",{name=name}),subtitle=line,items={option}})then return end
+ giveUp(p,r,task)
+end
+local function take(p,r)
  local id=p.citizenid
- if task and contracts[id]==task then clearTask(id,"gaveUp","info")
- elseif r and tickets[r.id]==r and r.phase=="pickup" and r.operator==id then p:notify(tr("gaveUp"))requeue(r)end
+ if tickets[r.id]~=r or r.phase~="queued" or r.owner==id then return nil,"taken" end
+ r.operator,r.phase,r.driverName,r.since=id,"pickup",p.fullname,now()
+ pin(id)
+ told(r,true)
+ p:notify(tr("goThere",{name=r.stop.label,where=direction(p,r.stop)}),"success",10000)
+ local d=LM.sdk.distance(p:position() or r.stop,r.stop)
+ dispatch(r.owner,"onTheWay",{name=p.fullname,distance=math.floor(d)},"success")
+ return true
 end
 local function driver(p)
  local id=p.citizenid
@@ -337,12 +395,8 @@ local function driver(p)
  local choice=p:menu({title=tr("calls"),items=list,subtitle=count==0 and tr("noCalls") or tostring(count)})
  if not choice or not available(p)then return end
  if choice=="look" then return assign(p)end
- if tickets[choice.id]~=choice or choice.phase~="queued" or choice.owner==id then return p:notify(tr("taken"),"warning")end
- choice.operator,choice.phase,choice.driverName,choice.since=id,"pickup",p.fullname,now()
- pin(id)
- p:notify(tr("goThere",{name=choice.stop.label,where=direction(p,choice.stop)}),"success",10000)
- local d=LM.sdk.distance(p:position() or choice.stop,choice.stop)
- dispatch(choice.owner,"onTheWay",{name=p.fullname,distance=math.floor(d)},"success")
+ local ok,key=take(p,choice)
+ if not ok then p:notify(tr(key),"warning")end
 end
 local function register(key,help,fn)
  LM.events.registerCommand(key,{playersOnly=true,help=function()return tr(help)end},function(ctx)fn(ctx.player)end)
@@ -367,3 +421,88 @@ if type(provide)=="function" then
    detail=r.distance and display(r) or "Pickup requested"}
  end)
 end
+
+-- What leonidamp_phone asks for somebody with a phone in hand: call("leonidamp_taxi","phoneAsk",source,citizenid,what,args,ticket).
+-- True: it is being done, and the event leonidamp:phone:answer(ticket,{value} or {why,words}) follows: an export may not wait. The same functions as the menus use.
+local asks={}
+local function away(a,b)return a and b and math.floor(LM.sdk.distance(a,b)) or nil end
+function asks.status(p)
+ local id=p.citizenid
+ local out={drivers=#LM.players.getPlayersByJob(cfg.job,true),driver=working(p),start=cfg.start,perKm=cfg.perKm,most=cfg.most,accounts=cfg.accounts}
+ local r=lookup(id,false)
+ if r then
+  local d=online(r.operator)
+  out.ride={id=r.id,phase=r.phase,driver=r.driverName,away=r.phase=="pickup" and d and away(d:position(),r.stop) or nil,
+   price=r.distance and amount(r) or nil,km=r.distance and r.distance/1000 or nil,since=math.floor(now()-r.since),
+   left=r.phase=="queued" and math.max(0,math.floor(cfg.wait-(now()-r.since))) or nil}
+ end
+ if not out.driver then return out end
+ local mine,task,at=lookup(id,true),contracts[id],p:position()
+ if mine then
+  local s=mine.stop
+  out.fare={kind="call",id=mine.id,name=s.label,phase=mine.phase,x=s.x,y=s.y,z=s.z,away=away(at,s),where=direction(p,s),
+   price=mine.distance and amount(mine) or nil,km=mine.distance and mine.distance/1000 or nil}
+ elseif task then
+  local s=task.target
+  out.fare={kind="task",name=s.label,phase=task.car and "travel" or "pickup",x=s.x,y=s.y,z=s.z,away=away(at,s),where=direction(p,s),price=task.price,
+   left=math.max(0,math.floor(task.expires-now()))}
+ end
+ local open={}
+ for _,t in tickets do
+  if t.phase=="queued" and t.owner~=id then table.insert(open,{id=t.id,name=t.stop.label,away=away(at,t.stop),where=direction(p,t.stop),since=math.floor(now()-t.since)})end
+ end
+ table.sort(open,function(a,b)return a.id<b.id end)
+ out.open,out.look=open,auto.enabled and #open==0
+ out.share=(LM.sdk.shared.jobs[cfg.job] or {}).society and cfg.share or 0
+ return out
+end
+function asks.call(p)
+ if lookup(p.citizenid,false)then return nil,"slow",tr("slowDown")end
+ local ok,key=hail(p)
+ if not ok then return nil,key,tr(key)end
+ return true
+end
+function asks.cancel(p,args)
+ local r=tickets[args.id]
+ if not r or r.owner~=p.citizenid or not cancel(p,r)then return nil,"late"end
+ return true
+end
+-- args {id, account, expected}
+function asks.pay(p,args)
+ local r=tickets[args.id]
+ if not r or r.owner~=p.citizenid or r.phase~="due" then return nil,"late"end
+ if args.expected~=amount(r)then return nil,"changed"end
+ return transfer(p,r,args.account,true)
+end
+function asks.take(p,args)
+ local key,r=refused(p),tickets[args.id]
+ if key then return nil,key,tr(key)end
+ if not r then return nil,"taken",tr("taken")end
+ local ok,why=take(p,r)
+ if not ok then return nil,why,tr(why)end
+ return true
+end
+function asks.leave(p)
+ local id=p.citizenid
+ return giveUp(p,lookup(id,true),contracts[id]) or nil,"late"
+end
+function asks.look(p)
+ if not auto.enabled then return nil,"noCalls",tr("noCalls")end
+ if not LM.events.cooldown(p.source,"look",2)then return nil,"slow"end
+ local key=refused(p)
+ if key then return nil,key,tr(key)end
+ local ok,why,data=seek(p)
+ if not ok then return nil,why,tr(why,data)end
+ return true
+end
+provide("phoneAsk",function(source,citizenid,what,args,ticket)
+ local p=LM.players.getPlayer(source)
+ local fn=type(what)=="string" and asks[what]
+ if not p or p.citizenid~=citizenid or not fn or type(args)~="table" or type(ticket)~="string" then return nil end
+ LM.events.thread(function()
+  local ok,value,why,words=pcall(fn,p,args)
+  if not ok then print("error: phoneAsk "..what..": "..tostring(value)) value,why,words=nil,"other",nil end
+  emit("leonidamp:phone:answer",ticket,{value=value,why=why,words=words})
+ end)
+ return true
+end)

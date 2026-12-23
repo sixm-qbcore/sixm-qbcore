@@ -13,6 +13,7 @@ Config = {
 	pause = 10, -- seconds between two sentences by the same officer
 	range = 40, -- metres a prisoner may go from the jail. A place can have its own: /place set 9 range 60
 	uncuff = true, -- the handcuffs come off in there
+	wounds = true, -- the wounds of leonidamp_bodycare are taken care of on the way in: no medic comes in there
 	weapons = false, -- true: prisoners may use their weapons
 	tell = 5, -- prisoners read what is left every so many minutes, and one minute before the end
 }
@@ -43,6 +44,9 @@ Config.text = {
 		notInJail = "{name} isn't in jail.",
 		noJail = "There is no jail on this server's map. Staff can put one down: /place add jail main",
 		slowDown = "One moment.",
+		send = "Send to jail",
+		minutes = "Minutes",
+		reason = "What for",
 		failed = "That didn't work.",
 
 		done = "{name} is in jail for {minutes} min.",
@@ -80,6 +84,9 @@ Config.text = {
 		notInJail = "{name} n'est pas en prison.",
 		noJail = "Il n'y a pas de prison sur la carte de ce serveur. Le staff peut en poser une : /place add jail main",
 		slowDown = "Un instant.",
+		send = "Envoyer en prison",
+		minutes = "Minutes",
+		reason = "Motif",
 		failed = "Ça n'a pas marché.",
 
 		done = "{name} est en prison pour {minutes} min.",

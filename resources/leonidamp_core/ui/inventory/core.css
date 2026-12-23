@@ -1,0 +1,34 @@
+/* What the core's data and the keyboard need on top of the sheet of the look (theme-inventory.css), which has the places and sizes. */
+:root { line-height: normal; }
+/* Numbers with a stroke or a unit read the same way round in every language. */
+.stat, .needs span, .rec h3 small { unicode-bidi: plaintext; }
+.script.script { font-family: "Nirmala UI", "Noto Sans Bengali", "Noto Sans Arabic", "Segoe UI", system-ui, sans-serif; font-style: normal; line-height: 1.35; letter-spacing: 0; text-transform: none; }
+/* An entrance that is over is over: nothing of it stays in force. */
+#stage > *, .brand h1, #gear, #vitals, #craft, .pick { animation-fill-mode: backwards; }
+/* It stands on the bare game. */
+.brand small { color: var(--fg); }
+.slot { outline-offset: -2px; }
+.slot:focus { outline: 0; }
+html:not([data-input="mouse"]) .slot:focus { outline: 2px solid var(--teal); }
+#card .facts small { padding-inline-end: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pick p { font-size: 13px; line-height: 18px; }
+.pick .none { font-size: 14px; color: var(--muted); }
+#ghost .slot { cursor: grabbing; }
+/* A job at work: only its transform moves, for as long as it takes. */
+#run { width: 100%; transform-origin: left; }
+#run:dir(rtl) { transform-origin: right; }
+/* What the pointer carries has a layer of its own: moving it draws nothing again. */
+#ghost { will-change: transform; }
+/* Over the words of the card, which take the whole width. */
+#card button.bin { z-index: 2; }
+/* Two lines of a long name, and dots after the second; it is cut at its end in every direction. */
+.slot .n { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; unicode-bidi: plaintext; text-align: left; }
+.slot .n:dir(rtl) { text-align: right; }
+/* What there is to say goes on in the title when two lines aren't enough. */
+#card .facts p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+/* Health: the button stands in the list under what it is for, and the figure a hand's breadth from the list. */
+#left[data-page="health"] #scan { inset-inline-end: -84px; }
+#vitals { gap: 5px; }
+#vitals .part { padding-block: 7px; }
+#vitals div.kit { margin-top: 0; }
+#vitals .kit .btn { height: 34px; }

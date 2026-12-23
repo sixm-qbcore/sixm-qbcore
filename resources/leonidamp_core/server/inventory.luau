@@ -761,6 +761,13 @@ function Inventory.transfer(from, to, name, count)
 	return Core.db.atomic(commit, from, to, transfer, name, count)
 end
 
+-- For server/inventory_tools.luau: many steps as one transfer. `operation(left, right, ...)` works on drafts with the
+-- steps below; what it leaves is checked to be the same things and written at once, or nothing happens.
+Inventory.steps = { plan = plan, place = place, take = take }
+function Inventory.transact(a, b, operation, ...)
+	return Core.db.atomic(commit, a, b, operation, ...)
+end
+
 function Inventory.setMetadata(inv, slot, metadata)
 	local item = type(slot) == "number" and inv.items[slot]
 	if not item then
@@ -795,7 +802,7 @@ end
 -- Only an absent row starts a new inventory. Never publish a partial
 -- decode: the next save would replace the unreadable entries on disk.
 local function fetch(id, options)
-	local row, reason = Core.db.one("SELECT items FROM leonidamp_inventories WHERE id = ?", { id })
+	local row, reason = Core.db.one("SELECT items FROM leonidamp_inventories WHERE id = ?", { id }, { "inventory:" .. id })
 	if reason then return nil end
 	local inv = new(id, options or {})
 	if not row then return inv end
@@ -806,8 +813,11 @@ local function fetch(id, options)
 		return nil
 	end
 	local list = json.decode(text)
-	local index, upgrade, duplicate = 0, false, false
+	local index, upgrade, duplicate, other = 0, false, false, false
 	local seen, slots, reserved = {}, {}, {}
+	local function unreadable(item)
+		return nil, `{tostring(item.name)} in slot {tostring(item.slot)}`
+	end
 	-- A legacy record may precede an already numbered one in the same row.
 	for _, item in list do
 		if type(item) ~= "table" then return nil end
@@ -820,33 +830,45 @@ local function fetch(id, options)
 	for key, item in list do
 		index += 1
 		if key ~= index or type(item.name) ~= "string" or item.name == "" then
-			return nil
+			return unreadable(item)
 		end
 		local slot = LeonidaMP.int(item.slot, 1)
 		local count = LeonidaMP.int(item.count, 1)
 		if not slot or not count or slots[slot] or not good_metadata(item.metadata) then
-			return nil
+			return unreadable(item)
 		end
 		-- Keep unavailable definitions and slots beyond a reduced capacity.
 		slots[slot] = true
 		local record = { name = item.name, count = count, metadata = item.metadata, uid = item.uid }
+		-- The owner changed `stack` of this item since: a numbered one that stacks now loses its number, and several in a
+		-- slot of what doesn't stack any more stay as they lie until somebody moves them.
+		local def = definition(item.name)
+		local pile = def ~= nil and not def.stack and count > 1
+		if def and def.stack and record.uid ~= nil then
+			record.uid, other = nil, true
+		elseif pile then
+			record.uid, other = nil, other or item.uid ~= nil
+		end
 		local originalSerial = serialKey(record)
-		local ok, why = identify(record, seen, reserved)
+		local ok, why = true, nil
+		if not pile then
+			ok, why = identify(record, seen, reserved)
+		end
 		if ok then
 			inv.items[slot] = record
 			if record.uid ~= item.uid or originalSerial ~= serialKey(record) then upgrade = true end
 		elseif why == "duplicate" then
 			duplicate = true
 		else
-			return nil
+			return unreadable(item)
 		end
 	end
-	if duplicate or upgrade then
+	if duplicate or upgrade or other then
 		local snapshot = saved(inv)
 		Core.db.atomic(function()
-			if duplicate then
+			if duplicate or other then
 				-- Preserve the original row for recovery in the same transaction.
-				Core.db.append("INSERT INTO leonidamp_meta(key, value) VALUES(?, ?)",
+				Core.db.append("INSERT INTO leonidamp_meta(key, value) VALUES(?, ?) ON CONFLICT DO NOTHING",
 					{ "inventory-backup:" .. Core.uniqueId() .. ":" .. id, text })
 			end
 			queue(inv, snapshot)
@@ -878,13 +900,13 @@ function Inventory.acquire(id: string, options)
 	end
 	local waiting = {}
 	loading[id] = waiting
-	local ok, result = pcall(fetch, id, options)
+	local ok, result, what = pcall(fetch, id, options)
 	local why
 	if ok and result then
 		inv = result
 		open[id], alive[id] = inv, inv
 	else
-		print("inventory: failed to load stored items, leaving the row unchanged")
+		print(`inventory: failed to load stored items, leaving the row unchanged: "{id}"{ok and what and ", " .. what or ""}`)
 		why = "database"
 	end
 	loading[id] = nil
@@ -896,6 +918,48 @@ end
 
 function Inventory.drop(id: string)
 	open[id] = nil
+end
+
+-- A slot is a place, and what lies there can change while a press is on its way: somebody sorts, or takes it. So each
+-- thing on a player's screen has a mark of what it is, the same for the same thing in any amount, and a press brings it
+-- back. It says nothing of the data behind it. An older page sends none.
+local salt = math.random(1, 0x7FFFFFFF)
+local marks = setmetatable({}, { __mode = "k" }) -- metadata -> its text; a changed one is another table
+local function plain(value: any): string
+	if type(value) ~= "table" then
+		return typeof(value) .. ":" .. tostring(value)
+	end
+	local keys = {}
+	for key in value do
+		table.insert(keys, key)
+	end
+	table.sort(keys, function(a, b)
+		return tostring(a) < tostring(b)
+	end)
+	for i, key in keys do
+		keys[i] = tostring(key) .. "=" .. plain(value[key])
+	end
+	return "{" .. table.concat(keys, ",") .. "}"
+end
+local function mark_of(item): string
+	local data = ""
+	if item.uid then
+		data = tostring(item.uid)
+	elseif item.metadata then
+		data = marks[item.metadata] or plain(item.metadata)
+		marks[item.metadata] = data
+	end
+	local text, h = item.name .. "|" .. data, salt
+	for i = 1, #text do
+		h = bit32.bxor(h, text:byte(i))
+		h = (h * 403 + bit32.lshift(h, 24)) % 4294967296 -- 16777619 = 2^24 + 403, in numbers a double holds
+	end
+	return string.format("%08x", h)
+end
+-- Whether `slot` still holds what the player saw there.
+local function still(inv, slot: any, mark: any): boolean
+	local item = type(slot) == "number" and inv.items[slot]
+	return mark == nil or (item and mark_of(item) == mark) or false
 end
 
 -- Only the game gets this projection. Trusted resources still use
@@ -913,6 +977,13 @@ local function screen(inv, token)
 	view.id = token
 	if view.label == inv.id then view.label = "" end
 	for _, item in view.items do
+		local looks = Core.looks.of(item.name)
+		item.kind = looks.kind
+		item.mark = mark_of(inv.items[item.slot])
+		item.gear = looks.gear
+		item.stack = Core.shared.items[item.name] ~= nil and Core.shared.items[item.name].stack or nil
+		item.rarity = looks.rarity ~= "common" and looks.rarity or nil
+		item.condition = Core.looks.condition(item.metadata)
 		local fields
 		if item.metadata then
 			for key, value in item.metadata do
@@ -954,7 +1025,20 @@ local function session(source: number)
 end
 Inventory.hands = session
 
+-- The ground beside the pockets: whoever walks on just doesn't see that pile any more.
+local function walked_on(source, looking): boolean
+	local other = looking.other
+	if not looking.ground or not other or not other.ground or within(source, looking) then return false end
+	other.viewers[source] = nil
+	looking.other, looking.token = nil, nil
+	return true
+end
+
 local function valid(source, looking)
+	if walked_on(source, looking) and session(source) then
+		Inventory.show(source)
+		return Core.sessions[source].looking == looking
+	end
 	return session(source) and (not looking.other or looking.remote or within(source, looking))
 end
 
@@ -1014,9 +1098,16 @@ function Inventory.show(source: number)
 	net.emit(source, "leonidamp:client:inventory", {
 		open = true,
 		player = screen(s.character.inventory, "pockets"),
+		bag = Inventory.bagScreen(source, s),
+		name = s.character.fullname,
 		drop = Core.drops.enabled(),
 		other = looking.other and screen(looking.other, looking.token) or nil,
+		kind = looking.other and (looking.other.ground and "ground" or looking.other.kind or "stash") or nil,
 		nearby = near,
+		gear = Core.looks.gear(source, s.character),
+		tabs = Core.inventoryTabs.list(),
+		near = Inventory.around(source, looking),
+		pages = Inventory.pages(source),
 	})
 end
 
@@ -1042,6 +1133,9 @@ function Inventory.open(source: number, other, remote: boolean?, location)
 	s.character.inventory.viewers[source] = true
 	if other then other.viewers[source] = true end
 	Inventory.show(source)
+	Inventory.opened(source, looking)
+	-- For whoever watches over a stash they opened: it is on this screen now, or, with nil, none is.
+	emit("leonidamp:stashOpened", source, other and not other.ground and other.id or nil)
 	return true
 end
 
@@ -1051,6 +1145,7 @@ function Inventory.close(source: number, quiet: boolean?)
 		return
 	end
 	local other = s.looking.other
+	Inventory.closed(source, s.looking)
 	s.looking = nil
 	if s.character then
 		s.character.inventory.viewers[source] = nil
@@ -1120,12 +1215,17 @@ local function side(s, source: number, which: any)
 		return s.character.inventory
 	end
 	local looking = s.looking
+	if which == "bag" then
+		return looking and Inventory.wornBag(source, s)
+	end
 	if which ~= "other" or not looking or not looking.other then
 		return nil
 	end
 	if not within(source, looking) then
 		if looking.remote then
 			refuse(source, "too_far")
+		elseif walked_on(source, looking) then
+			Inventory.show(source)
 		else
 			Inventory.close(source)
 		end
@@ -1133,8 +1233,10 @@ local function side(s, source: number, which: any)
 	end
 	return looking.other
 end
+-- For server/inventory_tools.luau, which has the bulk moves and the quick slots.
+Inventory.screen, Inventory.side, Inventory.refuse = screen, side, refuse
 
-net.on("leonidamp:inv:move", function(source, from, from_slot, to, to_slot, count)
+net.on("leonidamp:inv:move", function(source, from, from_slot, to, to_slot, count, mark)
 	local s = session(source)
 	if not s or not good_count(count) then
 		return
@@ -1142,6 +1244,9 @@ net.on("leonidamp:inv:move", function(source, from, from_slot, to, to_slot, coun
 	local a, b = side(s, source, from), side(s, source, to)
 	if not a or not b then
 		return
+	end
+	if not still(a, from_slot, mark) then
+		return refuse(source, "not_enough_items")
 	end
 	local ok, why
 	if to_slot == 0 and a ~= b then
@@ -1156,28 +1261,40 @@ net.on("leonidamp:inv:move", function(source, from, from_slot, to, to_slot, coun
 	end
 end)
 
-net.on("leonidamp:inv:drop", function(source, slot, count)
+-- `bag`: out of the worn bag instead of the pockets, here and in the two below.
+local function own(s, source: number, bag: any)
+	return if bag == "bag" then side(s, source, "bag") else s.character.inventory
+end
+
+net.on("leonidamp:inv:drop", function(source, slot, count, bag, mark)
 	local s, c = session(source)
 	if not s or not s.looking or not valid(source, s.looking) or not good_count(count) then return end
-	local ok, why = Core.drops.put(source, c, slot, count)
+	local from = own(s, source, bag)
+	if not from then return refuse(source) end
+	if not still(from, slot, mark) then return refuse(source, "not_enough_items") end
+	local ok, why = Core.drops.put(source, c, slot, count, from)
 	if not ok then refuse(source, why) end
 end)
 
-net.on("leonidamp:inv:destroy", function(source, slot, count)
-	local s, c = session(source)
-	if not s then
+net.on("leonidamp:inv:destroy", function(source, slot, count, bag, mark)
+	local s = session(source)
+	local from = s and own(s, source, bag)
+	if not from then
 		return
 	end
-	local item = type(slot) == "number" and c.inventory.items[slot]
+	if not still(from, slot, mark) then
+		return refuse(source, "not_enough_items")
+	end
+	local item = type(slot) == "number" and from.items[slot]
 	if item then
-		local ok, why = Inventory.remove(c.inventory, item.name, count, slot)
+		local ok, why = Inventory.remove(from, item.name, count, slot)
 		if not ok then
 			refuse(source, why)
 		end
 	end
 end)
 
-net.on("leonidamp:inv:give", function(source, slot, count, target)
+net.on("leonidamp:inv:give", function(source, slot, count, target, bag, mark)
 	local s, c = session(source)
 	local them = type(target) == "number" and Core.sessions[target]
 	local other = them and them.character
@@ -1188,13 +1305,16 @@ net.on("leonidamp:inv:give", function(source, slot, count, target)
 	if not mine or not theirs or not mine.pos or not theirs.pos or mine.zone ~= theirs.zone or LeonidaMP.distance(mine.pos, theirs.pos) > Config.money.giveDistance + 1 then
 		return refuse(source, "too_far")
 	end
-	local item = type(slot) == "number" and c.inventory.items[slot]
+	local from = own(s, source, bag)
+	local item = from and type(slot) == "number" and from.items[slot]
 	if not item then
 		return
+	elseif not still(from, slot, mark) then
+		return refuse(source, "not_enough_items")
 	end
 	local label = (definition(item.name) or { label = item.name }).label
 	local n = count
-	local ok, why = Inventory.give(c.inventory, slot, other.inventory, count)
+	local ok, why = Inventory.give(from, slot, other.inventory, count)
 	if not ok then
 		return refuse(source, why)
 	end
@@ -1226,6 +1346,9 @@ local function use_slot(source, slot)
 	end
 	local remaining = item.count
 	local use = Core.registry.uses[item.name]
+	if use and use.health and Core.life.treatsKit(source, item.name) then
+		return
+	end
 	if use then
 		if use.weapon then
 			if Core.weapons.held(c, use.weapon) then
@@ -1265,11 +1388,16 @@ local function use_slot(source, slot)
 			end
 		end
 		if use.health then
-			net.emit(source, "leonidamp:body:heal")
+			Core.life.fullHealth(source)
 		end
 	end
 	emit("leonidamp:itemUsed", source, { name = item.name, slot = slot, count = remaining, metadata = item.metadata })
 end
-net.on("leonidamp:inv:use", function(source, slot)
+Inventory.useSlot = use_slot
+net.on("leonidamp:inv:use", function(source, slot, mark)
+	local s = mark ~= nil and session(source)
+	if s and not still(s.character.inventory, slot, mark) then
+		return refuse(source, "not_enough_items")
+	end
 	LeonidaMP.thread(use_slot, source, slot)
 end)

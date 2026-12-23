@@ -1,3 +1,10 @@
+-- Words that came later: a config.luau from an earlier version lacks them.
+for language,words in {en={tieThem="Tie up"},fr={tieThem="Attacher"}} do
+    for key,value in words do
+        local own=Config.text[language]
+        if own and own[key]==nil then own[key]=value end
+    end
+end
 local text=LM.messages(function() return Config.text[LM.locale(Config.locale)] end,Config.text.en)
 local locks,escape,pending={},{},{}
 local function active(p) return p.source and LM.player(p.source)==p end
@@ -154,6 +161,22 @@ LM.events.on("playerLoaded",function(p)
 end)
 LM.events.on("playerUnloaded",function(p) escape[p.citizenid]=nil end)
 LM.registry.registerUsableItem(Config.item,function(p) begin(p,false) end)
+-- The same on somebody they look at, while leonidamp_spotlight runs. Untying is a line of its own there.
+local function glance()
+    pcall(call,"leonidamp_spotlight","add",{
+        id="tie",kind="player",distance=2.5,title=text("tieThem"),
+        options={{id="tie",label=text("tieThem"),icon="rope",when=function(source,e)
+            local p,q=LM.player(source),LM.player(e.what.player)
+            return p~=nil and q~=nil and not q.metadata.cuffed and not actorError(p) and LM.inventory.hasItem(p,Config.item)==true
+        end}},
+        handler=function(source,e)
+            local p,q=LM.player(source),LM.player(e.what.player)
+            if p and q then LM.events.thread(begin,p,false,q) end
+        end
+    })
+end
+LM.events.on("ready",glance)
+LM.lifecycle.listen("leonidamp:spotlight:ready",glance)
 LM.events.registerCommand("untie",{playersOnly=true,help=function()return text("helpUntie")end,
     args={{name="player",type="player",optional=true}}},function(ctx,args) begin(ctx.player,true,args.player) end)
 LM.events.registerCommand("struggle",{playersOnly=true,help=function()return text("helpStruggle")end},struggle)

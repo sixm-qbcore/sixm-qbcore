@@ -202,6 +202,11 @@ function Core.migrate(): boolean
 		print(`database: made by a newer leonidamp_core (schema {version}, this one knows {#STEPS}). Update leonidamp_core.`)
 		return false
 	end
+	-- What the last run couldn't save goes in first, into the tables it was written for.
+	if not Core.db.recover() then
+		return false
+	end
+	Core.db.recovered()
 	for step = version + 1, #STEPS do
 		if step == 5 and not dealerReady() then return false end
 		local list = {}

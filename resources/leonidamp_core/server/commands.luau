@@ -784,6 +784,6 @@ staff("leonidamp", "The state of the framework", {}, function(ctx)
 		end
 	end
 	ctx.reply(L("staff.status", { version = Core.version, playing = playing, choosing = choosing }))
-	ctx.reply(L("staff.db", { status = L(if Core.db.healthy then "staff.db_ok" else "staff.db_error"), waiting = Core.db.waiting(), lost = Core.db.lost }))
+	ctx.reply(L("staff.db", { status = L(if Core.db.broken then "staff.db_broken" elseif Core.db.healthy then "staff.db_ok" else "staff.db_error"), waiting = Core.db.waiting(), lost = Core.db.lost }))
 	ctx.reply(L("staff.place_types", { count = #Core.places.list(), types = list_types() }))
 end)

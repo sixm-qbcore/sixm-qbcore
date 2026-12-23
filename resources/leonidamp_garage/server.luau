@@ -64,18 +64,25 @@ local function pretty(node)
     if node.label~=kind and node.label~=node.type then return node.label end
     return kind.." ("..node.name..")"
 end
+-- The garage of a home of leonidamp_residence that they may use, by the name a vehicle is stored under: its label.
+local function atHome(p,name)
+    if type(call)~="function" then return nil end
+    local ok,label=pcall(call,"leonidamp_residence","garageOf",name,p.citizenid)
+    return if ok and type(label)=="string" then label else nil
+end
 local function available(p,v,place,map)
     if v.state~="stored" then return false end
     if Config.anyGarage or v.garage==place.name then return true end
     if not map then return false end
     local assigned=map[v.garage]
-    return not assigned or not hasRole(p,assigned)
+    if not assigned then return not atHome(p,v.garage) end
+    return not hasRole(p,assigned)
 end
-local function locationText(v,map)
+local function locationText(p,v,map)
     if v.state=="out" then return say("out") end
     if v.state=="impound" then return say("impounded") end
     local assigned=map and map[v.garage]
-    return say("stored",{garage=if assigned then pretty(assigned) else v.garage})
+    return say("stored",{garage=if assigned then pretty(assigned) else atHome(p,v.garage) or v.garage})
 end
 -- The spots of a place: its own name, then name-2, name-3...
 local function spawnPoints(place)
@@ -195,7 +202,7 @@ local function garage(p,place)
                 row.value=v.id
                 table.insert(main,row)
             else
-                row.description=locationText(v,map)
+                row.description=locationText(p,v,map)
                 table.insert(remote,row)
             end
         end

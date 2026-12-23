@@ -12,6 +12,9 @@ Install `leonidamp_core`, `leonidamp_lib` and `leonidamp_bridge`, then add `leon
 
 `leonidamp_core`, `leonidamp_lib`, `leonidamp_bridge`. Used by `leonidamp_jobs`, `leonidamp_phone`, `leonidamp_quickmenu`, `leonidamp_heists` and `leonidamp_greenhouse`, all through `pcall`: they work without it.
 
+Whoever calls for help or is down in a home of `leonidamp_residence` they live in or have a key of: its name is the `place`, unless
+the alert has one. Never for other kinds, such as contraband: that would tell who lives there.
+
 ## Configuration
 
 Edit `config.luau`, then run `restart leonidamp_incidents`. Every line is explained there too.

@@ -161,6 +161,8 @@ local function adjust(op,x,y)
 end
 local visible,job,hood=false,nil,false
 local nui=type(SendNUIMessage)=="function" and type(SetNuiFocus)=="function"
+-- Kept from the game while the sheet is open. The page hears the controller from the platform itself: while a page has the
+-- focus no button is told to a script.
 local buttons={"a","b","x","y","up","down","left","right","lb","rb"}
 local function request(flag)
     if job and flag~=hood then hood=flag send("do",job,"hood",flag) end
@@ -211,10 +213,6 @@ if nui then
         else send("do",d.id,op,d.a,d.b) end
     end)
     RegisterNUICallback("ready",function(_,reply) reply({ok=true}) send("ready") end)
-    L.listen("tick",function()
-        if not visible or type(input.pad_pressed)~="function" then return end
-        for _,key in buttons do if input.pad_pressed(key) then SendNUIMessage({pad=key}) end end
-    end)
     L.every(700,function()
         if not visible or type(IsNuiFocused)~="function" or IsNuiFocused() then return end
         if not (type(input.overlay_busy)=="function" and input.overlay_busy()) then SetNuiFocus(true,true) end

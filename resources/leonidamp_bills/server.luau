@@ -88,6 +88,8 @@ local function proof(b,commission)
  for i,pattern in journal[key] do variants[i]=pattern:gsub("{(%w+)}",{id=b.id,what=b.what})end
  return LM.sdk.call("bills.receipt",commission and b.writer or b.citizenid,b.id,commission or -b.amount,b.at,variants,b.job)
 end
+-- For the phone of that character: its list, and its badge.
+local function changed(id)emit("leonidamp:bills:changed",id)end
 local function distribute(b)
  local percent=(cfg.jobs[b.job] or {}).share or 0
  local value=math.floor(b.amount*math.clamp(percent,0,100)/100)
@@ -104,6 +106,7 @@ end
 local function finalize(b)
  if not distribute(b) or not execute("DELETE FROM leonidamp_bills WHERE id = ?",{b.id})then b.unsure=true return end
  records[b.id]=nil
+ changed(b.citizenid)changed(b.writer)
  local amount=LM.currency(b.amount)
  notice(b.citizenid,tr("youPaid",{company=company(b.job),amount=amount}),"success")
  notice(b.writer,tr("paid",{amount=amount,name=b.name}),"success")
@@ -131,23 +134,28 @@ LM.lifecycle.every(15000,function()
   scanning=false
  end)
 end)
-local function charge(p,b,wallet)
- if not active(p) or b.citizenid~=p.citizenid or records[b.id]~=b or not table.find(cfg.accounts,wallet)then return p:notify(tr("gone"),"warning")end
- if b.busy then return p:notify(tr("slowDown"),"warning")end
+-- True, or nil, why and the words. quiet: the phone says them itself.
+local function charge(p,b,wallet,quiet)
+ local function no(key,words,kind)
+  if not quiet then p:notify(words,kind)end
+  return nil,key,words
+ end
+ if not active(p) or b.citizenid~=p.citizenid or records[b.id]~=b or not table.find(cfg.accounts,wallet)then return no("gone",tr("gone"),"warning")end
+ if b.busy then return no("slow",tr("slowDown"),"warning")end
  b.busy=true
  if not execute("UPDATE leonidamp_bills SET paying = 1 WHERE id = ? AND paying = 0",{b.id},true)then
   b.busy=nil
-  return unavailable(p)
+  return no("other",tr("notReady"),"error")
  end
  local memo=tr("payReason",{what=b.what,id=b.id})
  local success,err=LM.society.deposit(b.job,p,wallet,b.amount,memo)
- if success and proof(b)then return finalize(b)end
+ if success and proof(b)then finalize(b)return true end
  if success or err=="timeout" or err=="failed" then
   b.unsure=true
-  return p:notify(tr("unsure"),"warning")
+  return no("timeout",tr("unsure"),"warning")
  end
  unlock(b)
- p:notify(reason(err),"error")
+ return no(tostring(err),reason(err),"error")
 end
 local function wallets(p,b)
  local names=lang().payWith or cfg.text.en.payWith
@@ -211,12 +219,40 @@ local function present(p,to,b)
   if not persist(b)then unavailable(p)return unavailable(to)end
  end
  if response and response~="later" then charge(to,b,response)end
+ if records[b.id]==b then changed(b.citizenid)changed(b.writer)end
  if records[b.id]==b and not b.busy then
+  -- It waits in their phone as well.
+  pcall(call,"leonidamp_phone","notify",b.citizenid,{app="bills",title=tr("billTitle",{amount=LM.currency(b.amount)}),
+   text=tr("billFrom",{company=company(b.job),name=b.writerName,what=b.what}),params={id=b.id}})
   to:notify(tr("youKept"))
   p:notify(tr("kept",{name=b.name}))
  end
 end
-local function issue(p)
+-- The invoice of `amount` for `receiver`, or nil and what is wrong. The form and the phone both come this way.
+local function draft(p,job,receiver,amount,what)
+ local function no(key,words,kind)return nil,key,words,kind end
+ if not receiver then return no("nobodyNear",tr("nobodyNear"),"warning")end
+ if not LM.sdk.int(amount,cfg.min,cfg.jobs[job].max)then return no("invalid",reason("invalid_amount"),"error")end
+ local detail=LM.lib.trim(what)
+ if detail=="" then return no("noReason",tr("noReason"),"error")end
+ if p.job.name~=job then return no("notYourJob",tr("notYourJob"),"error")end
+ if not active(p)then return no("other")end
+ local key,data=permission(p,receiver)
+ if key then return no(key,tr(key,data),"error")end
+ if not LM.events.cooldown(p.source,"bill",cfg.pause)then return no("slow",tr("slowDown"),"warning")end
+ return {id=reference(),citizenid=receiver.citizenid,job=job,name=receiver.fullname,writer=p.citizenid,writerName=p.fullname,
+  what=detail,amount=amount,at=os.time()}
+end
+-- Waits for the answer of the one it is for.
+local function hand(p,receiver,invoice)
+ local id=receiver.citizenid
+ asking[id]=true
+ local ok,err=pcall(present,p,receiver,invoice)
+ asking[id]=nil
+ if not ok then error(err,0)end
+end
+-- `first`: whom the form names at first.
+local function issue(p,first)
  if not allowed(p) then return end
  local people={}
  for i,user in LM.players.nearbyPlayers(p.source,cfg.reach) do
@@ -225,28 +261,19 @@ local function issue(p)
  if not people[1]then return p:notify(tr("nobodyNear"),"warning")end
  local job=p.job.name
  local limit=cfg.jobs[job].max
+ local chosen=people[1].value
+ for _,one in people do if first and one.value==first.citizenid then chosen=one.value end end
  local fields={
-  {type="select",options=people,name="who",label=tr("who"),default=people[1].value,required=true},
+  {type="select",options=people,name="who",label=tr("who"),default=chosen,required=true},
   {type="number",name="amount",label=tr("amount"),min=cfg.min,max=limit,required=true},
   {type="text",name="what",label=tr("what"),min=1,max=cfg.length,required=true}
  }
  local data=p:input({fields=fields,title=tr("form"),text=company(job)})
  if not data or not p.source then return end
  local receiver=LM.players.getPlayerByCitizenId(data.who)
- if not receiver then return p:notify(tr("nobodyNear"),"warning")end
- if not LM.sdk.int(data.amount,cfg.min,limit)then return p:notify(reason("invalid_amount"),"error")end
- local detail=LM.lib.trim(data.what)
- if detail=="" then return p:notify(tr("noReason"),"error")end
- if p.job.name~=job then return p:notify(tr("notYourJob"),"error")end
- if not allowed(p,receiver)then return end
- if not LM.events.cooldown(p.source,"bill",cfg.pause)then return p:notify(tr("slowDown"),"warning")end
- local id=receiver.citizenid
- local invoice={id=reference(),citizenid=id,job=job,name=receiver.fullname,writer=p.citizenid,writerName=p.fullname,
-  what=detail,amount=data.amount,at=os.time()}
- asking[id]=true
- local ok,err=pcall(present,p,receiver,invoice)
- asking[id]=nil
- if not ok then error(err,0)end
+ local invoice,_,words,kind=draft(p,job,receiver,data.amount,data.what)
+ if not invoice then return words and p:notify(words,kind)end
+ hand(p,receiver,invoice)
 end
 LM.lifecycle.every(600000,function()
  for id,limit in rejected do if now()>=limit then rejected[id]=nil end end
@@ -265,17 +292,24 @@ local function entries(list,outgoing,boss)
 end
 local function sent(p)return collect(function(b)return controls(p,b)end)end
 local function sentTitle(p)return tr(p.job.grade.isBoss and "owedCompany" or "owedYou")end
-local function revoke(p,b)
+local function revoke(p,b,quiet)
  if not active(p)then return end
- if records[b.id]~=b or b.busy or not controls(p,b)then return p:notify(tr("gone"),"warning")end
+ if not b or records[b.id]~=b or b.busy or not controls(p,b)then
+  if not quiet then p:notify(tr("gone"),"warning")end
+  return nil,"gone",tr("gone")
+ end
  b.busy=true
  if not execute("DELETE FROM leonidamp_bills WHERE id = ? AND paying = 0",{b.id},true)then
-  b.busy=nil return unavailable(p)
+  b.busy=nil
+  if not quiet then unavailable(p)end
+  return nil,"other",tr("notReady")
  end
  records[b.id]=nil
+ changed(b.citizenid)changed(b.writer)
  print(("bill %s of %s, %s to %s, cancelled by %s %s"):format(b.id,b.name,tostring(b.amount),b.job,p.fullname,p.citizenid))
- p:notify(tr("cancelled"),"success")
+ if not quiet then p:notify(tr("cancelled"),"success")end
  notice(b.citizenid,tr("youCancelled",{company=company(b.job),amount=LM.currency(b.amount),what=b.what}))
+ return true
 end
 local function outgoing(p)
  while active(p)do
@@ -323,6 +357,24 @@ local function browse(p,mobile)
   end
  end
 end
+for language,word in {en="Write a bill",fr="Rédiger une facture"} do -- a config.luau from an earlier version lacks it
+ local own=cfg.text[language]
+ if own and own.write==nil then own.write=word end
+end
+-- On somebody they look at, while leonidamp_spotlight runs: the same form, with them in it.
+local function glance()
+ pcall(call,"leonidamp_spotlight","add",{id="bill",kind="player",distance=2.5,title=tr("form"),
+  options={{id="write",label=tr("write"),icon="paper",when=function(source)
+   local p=LM.player(source)
+   return p~=nil and permission(p)==nil and cfg.jobs[p.job.name].menu~=false
+  end}},
+  handler=function(source,e)
+   local p,to=LM.player(source),LM.player(e.what.player)
+   if p and to then LM.events.thread(issue,p,to)end
+  end})
+end
+LM.events.on("ready",glance)
+LM.lifecycle.listen("leonidamp:spotlight:ready",glance)
 LM.events.registerCommand("bill",{playersOnly=true,help=function()return tr("helpBill")end},function(ctx)issue(ctx.player)end)
 LM.events.registerCommand("bills",{playersOnly=true,help=function()return tr("helpBills")end},function(ctx)browse(ctx.player,false)end)
 LM.lifecycle.listen("leonidamp:phone:bills",function(src,id)
@@ -345,3 +397,69 @@ if type(provide)=="function" then
   return {issue=rule~=nil and rule.menu~=false and job.onDuty and job.grade.level>=(rule.grade or 0),summary=#list.." unpaid / "..total(list)}
  end)
 end
+
+-- What leonidamp_phone asks for somebody with a phone in hand: call("leonidamp_bills","phoneAsk",source,citizenid,what,args,ticket).
+-- True: it is being done, and the event leonidamp:phone:answer(ticket,{value} or {why,words}) follows: an export may not wait. The same functions as the menus use.
+local asks={}
+local PAGE=60 -- bills of a kind in one answer
+local function brief(b)
+ return {id=b.id,company=company(b.job),job=b.job,name=b.name,writer=b.writerName,amount=b.amount,what=b.what,at=b.at,busy=b.busy}
+end
+local function sum(list)
+ local n=0
+ for _,b in list do n+=b.amount end
+ return n
+end
+function asks.list(p)
+ if not ready then return nil,"other",tr("notReady")end
+ local pay,wrote,out={},{},{}
+ local mine,ours=owed(p.citizenid),sent(p)
+ for i=#mine,math.max(1,#mine-PAGE+1),-1 do table.insert(pay,brief(mine[i]))end
+ for i=#ours,math.max(1,#ours-PAGE+1),-1 do table.insert(wrote,brief(ours[i]))end
+ local rule=cfg.jobs[p.job.name]
+ local key,data
+ if rule and rule.menu~=false then key,data=permission(p) end
+ if rule and rule.menu~=false then out.issue={ok=key==nil,why=key and tr(key,data) or nil,min=cfg.min,max=rule.max,length=cfg.length,company=company(p.job.name),refuse=rule.refuse~=false,share=rule.share or 0}end
+ out.pay,out.wrote,out.total,out.owed,out.accounts,out.boss=pay,wrote,sum(mine),sum(ours),cfg.accounts,p.job.grade.isBoss==true
+ return out
+end
+-- args {id, account, expected}
+function asks.pay(p,args)
+ local b=type(args.id)=="string" and records[args.id]
+ if not b or b.citizenid~=p.citizenid then return nil,"gone",tr("gone")end
+ if args.expected~=b.amount then return nil,"changed"end
+ return charge(p,b,args.account,true)
+end
+function asks.people(p)
+ local list={}
+ for _,user in LM.players.nearbyPlayers(p.source,cfg.reach)do table.insert(list,{id=user.source,name=user.fullname})end
+ return list
+end
+-- args {to = player number, amount, what}. True: they have it in front of them; what they say comes as a notice.
+function asks.issue(p,args)
+ local key,data=permission(p)
+ if key then return nil,key,tr(key,data)end
+ local rule=cfg.jobs[p.job.name]
+ if rule.menu==false then return nil,"notYourJob",tr("notYourJob")end
+ if type(args.what)~="string" or (utf8.len(args.what) or math.huge)>cfg.length or args.what:find("%c")then return nil,"invalid"end
+ local receiver=type(args.to)=="number" and LM.players.getPlayer(args.to) or nil
+ if receiver==p then return nil,"invalid"end
+ local invoice,why,words=draft(p,p.job.name,receiver,args.amount,args.what)
+ if not invoice then return nil,why,words end
+ LM.events.thread(hand,p,receiver,invoice)
+ return true
+end
+function asks.revoke(p,args)return revoke(p,type(args.id)=="string" and records[args.id] or nil,true)end
+-- How many wait to be paid, at once: for the badge.
+provide("phoneCount",function(citizenid)return ready and #owed(citizenid) or 0 end)
+provide("phoneAsk",function(source,citizenid,what,args,ticket)
+ local p=LM.players.getPlayer(source)
+ local fn=type(what)=="string" and asks[what]
+ if not p or p.citizenid~=citizenid or not fn or type(args)~="table" or type(ticket)~="string" then return nil end
+ LM.events.thread(function()
+  local ok,value,why,words=pcall(fn,p,args)
+  if not ok then print("error: phoneAsk "..what..": "..tostring(value)) value,why,words=nil,"other",nil end
+  emit("leonidamp:phone:answer",ticket,{value=value,why=why,words=words})
+ end)
+ return true
+end)

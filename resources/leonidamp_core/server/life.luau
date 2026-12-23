@@ -193,6 +193,19 @@ net.on("leonidamp:respawn", function(source)
 	get_up(source, s, hospital and { x = hospital.x, y = hospital.y, z = hospital.z } or nil)
 end)
 
+-- Full health for someone who is up. Other resources hear of it: leonidamp_bodycare ends their wounds.
+local function full_health(source: number)
+	net.emit(source, "leonidamp:body:heal")
+	emit("leonidamp:playerHealed", source)
+end
+Life.fullHealth = full_health
+
+-- Whether leonidamp_bodycare takes over a first aid kit they use: it has a bar of its own, and takes the kit at its end.
+function Life.treatsKit(source: number, name: string): boolean
+	local ran, took = pcall(call, "leonidamp_bodycare", "useKit", source, name)
+	return ran and took == true
+end
+
 -- Brings someone back where they lie, or at a point.
 function Life.revive(source: any, position: any)
 	local s = type(source) == "number" and Core.sessions[source]
@@ -206,7 +219,7 @@ function Life.revive(source: any, position: any)
 	if s.character.metadata.isDead then
 		get_up(source, s, at)
 	else
-		net.emit(source, "leonidamp:body:heal")
+		full_health(source)
 	end
 	return true
 end
@@ -219,7 +232,22 @@ function Life.heal(source: any)
 	if s.character.metadata.isDead then
 		return nil, "is_down"
 	end
-	net.emit(source, "leonidamp:body:heal")
+	full_health(source)
+	return true
+end
+
+-- Takes `percent` of their full health, but never below `floor` percent of it. A floor of 0 can kill.
+function Life.hurt(source: any, percent: any, floor: any)
+	local s = type(source) == "number" and Core.sessions[source]
+	percent, floor = LeonidaMP.int(percent, 1, 100), LeonidaMP.int(floor or 0, 0, 100)
+	if not s or not s.character then
+		return nil, "offline"
+	elseif not percent or not floor then
+		return nil, "invalid_amount"
+	elseif s.character.metadata.isDead then
+		return nil, "is_down"
+	end
+	net.emit(source, "leonidamp:body:hurt", percent, floor)
 	return true
 end
 

@@ -38,9 +38,22 @@
   };
   const item = (slot, name, count, metadata) => {
     const [label, weight, description, usable] = CATALOG[name];
-    return { slot, name, label, count, weight, description, usable, metadata };
+    return { slot, name, label, count, weight, description, usable, metadata, ...LOOKS[name] };
   };
   const weigh = (inv) => ({ ...inv, items: inv.items.map(i => ({ ...i, weight: i.weight * i.count })), weight: inv.items.reduce((sum, i) => sum + i.weight * i.count, 0) });
+
+  const LOOKS = { bandage: { kind: 'care' }, medkit: { rarity: 'uncommon' }, lockpick: { rarity: 'uncommon' }, radio: { rarity: 'uncommon', condition: 62 }, repair_kit: { rarity: 'rare' }, unknown_thing: { rarity: 'legendary' }, marked_bills: { rarity: 'epic' }, rope: { condition: 18 } };
+  const GEAR = [{ place: 'phone', state: 'carried', slot: 1, name: 'phone', label: 'Phone' }, { place: 'radio', state: 'carried', slot: 8, name: 'radio', label: 'Radio', condition: 62 },
+    { place: 'backpack', state: 'worn', name: 'lm_daypack', label: 'Daypack' }, { place: 'mask', state: 'none' }, { place: 'armour', state: 'none' }, { place: 'tool', state: 'none' }];
+  const NEAR = { ground: true, trunk: true, glovebox: false, car: false };
+  const whole = (label, left = 100, words = 'Unhurt', bleeding = false) => ({ label, left, level: left >= 100 ? 'whole' : bleeding || left < 50 ? 'heavy' : 'light', text: words, bleeding });
+  // As leonidamp_bodycare and leonidamp_craftbench say it.
+  const HEALTH = { parts: { head: whole('Head'), torso: whole('Chest', 88, 'Grazed'), left_arm: whole('Left arm', 42, 'Wounded', true), right_arm: whole('Right arm'), left_leg: whole('Left leg', 71, 'Grazed'), right_leg: whole('Right leg') },
+    items: { bandage: { count: 8, able: true }, kit: { label: 'First aid kit', count: 2, able: true } }, words: { pick: 'Put a bandage on' }, tip: 'You are bleeding. A bandage stops it.' };
+  const CRAFT = { title: 'By hand', recipes: [
+    { id: 'bandage', item: 'bandage', label: 'Bandage', count: 2, seconds: 5, needs: [{ item: 'water', label: 'Water bottle', need: 1, have: 3 }, { item: 'scrap_metal', label: 'Scrap metal', need: 1, have: 0 }], why: 'missing' },
+    { id: 'lockpick', item: 'lockpick', label: 'Lockpick', count: 2, seconds: 6, needs: [{ item: 'scrap_metal', label: 'Scrap metal', need: 2, have: 4 }] },
+    { id: 'repair_kit', item: 'repair_kit', label: 'Repair kit', count: 1, seconds: 12, needs: [{ item: 'scrap_metal', label: 'Scrap metal', need: 5, have: 4 }, { item: 'lockpick', label: 'Lockpick', need: 1, have: 4 }], why: 'missing' }], queue: {}, shelf: {} };
 
   let player = { id: 'player', label: 'Pockets', slots: 30, maxWeight: 30000, items: [
     item(1, 'phone', 1), item(2, 'id_card', 1), item(3, 'water', 3), item(4, 'sandwich', 2), item(5, 'bandage', 8),
@@ -49,6 +62,7 @@
   let trunk = { id: 'trunk-46EEK572', label: 'Trunk', slots: 40, maxWeight: 60000, items: [
     item(1, 'repair_kit', 1), item(2, 'scrap_metal', 36), item(3, 'rope', 2), item(4, 'fishing_bait', 60),
     item(6, 'water', 12), item(8, 'unknown_thing', 1)] };
+  let worn = { id: 'bag', label: 'Daypack', slots: 40, maxWeight: 50000, items: [item(1, 'ammo_9mm', 120), item(2, 'repair_kit', 1), item(3, 'scrap_metal', 4), item(4, 'rope', 1)] };
   const nearby = [{ id: 14, name: 'Marcus Webb' }, { id: 27, name: '<b>Ines</b> Okafor' }];
 
   const people = [
@@ -65,7 +79,25 @@
 
   const hud = () => send({ action: 'hud', visible: true, peek: false, id: 12, fullname: 'Rosa Delgado', job: 'Paramedic', grade: 'Field supervisor',
     onDuty: true, gang: '', cash: 3146, bank: 15150, dirty: 0, hunger: 64, thirst: 38 });
-  const showInventory = (other) => send({ action: 'inventory', open: true, drop: true, player: weigh(player), ...(other ? { other: weigh(trunk) } : {}), nearby });
+  const showInventory = (other) => send({ action: 'inventory', open: true, drop: true, name: 'Rosa Delgado', player: weigh(player), bag: weigh(worn), ...(other ? { other: weigh(trunk), kind: 'trunk' } : {}),
+    nearby, gear: GEAR, tabs: [], near: NEAR, pages: { health: true, crafting: true }, health: 74, armour: 0.72 });
+  const feed = (id, view) => send({ action: 'inventoryTab', id, view });
+  // The same things as in the preview of Phantom Inventory's own page (index.html?demo=1), to lay the two side by side.
+  function same() {
+    const L = { cash: ['Cash', 0], id: ['ID card', 10], bandage: ['Bandage', 80, 'uncommon', true, 'Stops bleeding.', 1], water: ['Water', 500, '', true, '', 1], burger: ['Burger', 350, '', true, '', 1], car_key: ['Car keys', 60],
+      lockpick: ['Lockpick', 60, 'uncommon', false, '', 1], pistol_ammo: ['Pistol ammo', 200, 'uncommon', true, '', 1], repairkit: ['Repair kit', 2500, 'rare'], scrap: ['Scrap', 1000, '', false, '', 1], rifle: ['Rifle', 3800, 'epic', true],
+      radio: ['Radio', 400, 'rare', true], pistol: ['Pistol', 1000, 'uncommon', true], knife: ['Knife', 300, '', true] };
+    const X = (slot, name, count = 1) => { const [label, w, rarity, usable, description, stack] = L[name]; return { slot, name, label, count, weight: w * count, rarity: rarity || undefined, usable: !!usable, description, stack: !!stack }; };
+    const gear = (place, name, label, more) => ({ place, state: 'worn', name, label, ...more });
+    send({ action: 'inventory', open: true, drop: true, name: 'BlckPhantom', kind: 'ground', near: { ground: true, trunk: true, stash: true }, pages: { health: true, crafting: true }, tabs: [], nearby, health: 74, armour: 0.72,
+      player: { id: 'pockets', slots: 20, maxWeight: 30000, weight: 10320, items: [X(1, 'pistol'), X(2, 'knife'), X(3, 'bandage', 2), X(6, 'cash', 1240), X(7, 'id'), X(8, 'bandage', 5), X(9, 'water', 3), X(10, 'burger', 2), X(11, 'car_key'), X(12, 'lockpick', 4)] },
+      bag: { id: 'bag', label: 'Duffel bag', slots: 15, maxWeight: 20000, weight: 9900, items: [X(1, 'pistol_ammo', 8), X(2, 'repairkit'), X(3, 'scrap', 2), X(4, 'rifle')] },
+      other: { id: 'g', label: 'Ground', slots: 15, maxWeight: 50000, weight: 2900, items: [X(1, 'scrap', 2), X(2, 'radio'), X(3, 'water')] },
+      gear: [gear('phone', 'phone', 'Phone'), gear('backpack', 'duffel', 'Duffel bag', { rarity: 'uncommon' }), gear('mask', 'mask', 'Mask'), gear('armour', 'vest', 'Armor', { rarity: 'rare', condition: 72 })] });
+    feed('health', { parts: { ...HEALTH.parts, head: whole('Head'), torso: whole('Torso', 88, 'Bruised'), left_arm: whole('Left arm', 42, 'Hurt', true), left_leg: whole('Left leg', 71, 'Hurt') }, items: {}, tip: 'You are bleeding. Stop it before it drains you.' });
+    feed('crafting', { recipes: [{ id: 1, item: 'bandage', label: 'Bandage', count: 2, seconds: 5, needs: [{ label: 'Water', need: 1, have: 3 }, { label: 'Scrap', need: 1, have: 2 }] }, { id: 2, item: 'lockpick', label: 'Lockpick', count: 2, seconds: 6, needs: [{ label: 'Scrap', need: 2, have: 2 }] },
+      { id: 3, item: 'repairkit', label: 'Repair kit', count: 1, seconds: 12, needs: [{ label: 'Scrap', need: 5, have: 2 }, { label: 'Lockpick', need: 1, have: 4 }], why: 'missing' }] });
+  }
   const showCharacters = (list) => {
     send({ action: 'characters', open: true, max: 4, canDelete: true, list, models });
     if (!new URLSearchParams(location.search).has('own')) send({ action: 'characterState', ready: true, wait: 0, outfits: true });
@@ -122,9 +154,13 @@
     },
     characters() { showCharacters(people); },
     create() { showCharacters({}); },
-    inventory() { showInventory(true); },
-    pockets() { showInventory(false); },
-    edit() { hud(); send({ action: 'hud', health: 82 }); send({ action: 'edit', open: true, scene: query.get('scene') ?? 'inventory', map: BLIP_KINDS }); },
+    inventory() { showInventory(true); feed('health', HEALTH); },
+    pockets() { showInventory(false); feed('health', HEALTH); },
+    health() { showInventory(false); feed('health', HEALTH); document.querySelector('[data-page=health]').click(); },
+    crafting() { showInventory(false); feed('health', HEALTH); document.querySelector('[data-page=crafting]').click(); },
+    same,
+    quick() { hud(); send({ action: 'quick', slot: 3, items: weigh(player).items.filter((i) => i.slot <= 5) }); },
+    edit() { hud(); send({ action: 'hud', health: 82 }); send({ action: 'edit', open: true, scene: query.get('scene') ?? 'hud', map: BLIP_KINDS }); },
     menu() {
       send({ action: 'menu', open: true, id: 'm1', title: 'Bayside corner store', subtitle: 'Open all night', items: [
         { label: 'Water bottle', right: '$2', icon: 'water' },
@@ -185,7 +221,7 @@
   window.demo = { posts, send, people, get player() { return player; }, get trunk() { return trunk; }, refuse: null };
 
   function moveItem(body) {
-    const box = { player, other: trunk };
+    const box = { player, bag: worn, other: trunk };
     const from = box[body.from].items;
     const to = box[body.to].items;
     const source = from.find((i) => i.slot === body.fromSlot);
@@ -216,6 +252,19 @@
 
   const ANSWERS = {
     inventoryMove(body) { const error = moveItem(body); if (!error) showInventory(current !== 'pockets'); return error; },
+    inventoryPage(body) { if (body.id === 'crafting' && current !== 'same') setTimeout(() => feed('crafting', CRAFT), 20); },
+    inventorySort(body) {
+      const box = body.side === 'other' ? trunk : player, first = body.side === 'other' ? 1 : 6;
+      const rest = box.items.filter((i) => i.slot >= first).sort((a, b) => (body.by === 'weight' ? b.weight * b.count - a.weight * a.count : a.label.localeCompare(b.label)));
+      rest.forEach((i, n) => { i.slot = first + n; });
+      showInventory(current !== 'pockets');
+    },
+    inventoryBulk(body) {
+      const [from, to] = body.from === 'other' ? ['other', 'player'] : ['player', 'other'];
+      const names = new Set(({ player, other: trunk })[to].items.map((i) => i.name));
+      for (const i of [...({ player, other: trunk })[from].items]) if (body.what === 'all' || (i.slot > 5 && names.has(i.name))) moveItem({ from, fromSlot: i.slot, to, toSlot: 0, count: i.count });
+      showInventory(true);
+    },
     inventoryUse(body) { return take(body.slot, 1); },
     inventoryGive(body) { return take(body.slot, body.count); },
     inventoryDrop(body) { return take(body.slot, body.count); },

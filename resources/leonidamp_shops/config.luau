@@ -7,6 +7,9 @@ Config = {
 	accounts = { "cash", "bank" }, -- how one may pay, in the order shown
 	maxCount = 20, -- most of one item in one purchase, unless the item says otherwise
 	pause = 1, -- seconds between two purchases of the same player
+	-- true: whatever leonidamp_craftbench works with and no shop below sells is added to the hardware store. Without this
+	-- line, as in a config.luau from an earlier version, it is as well. false: only what is listed.
+	materials = false,
 
 	dealership = {
 		-- Part of each sale that goes to a job's shared account, in percent (0: none).
@@ -67,6 +70,15 @@ Config.stock = {
 			{ name = "fishingrod", price = 95, max = 1 },
 			{ name = "crowbar", price = 60, max = 1 },
 			{ name = "sledgehammer", price = 110, max = 1 },
+			-- What the benches of leonidamp_craftbench work with. After a change here run its economy test (see its README.md).
+			{ name = "scrap", price = 20 },
+			{ name = "craft_timber", price = 14 },
+			{ name = "craft_cloth", price = 9 },
+			{ name = "craft_fixings", price = 4 },
+			{ name = "craft_wiring", price = 12 },
+			{ name = "craft_toolset", price = 120, max = 1 },
+			{ name = "craft_sewingkit", price = 40, max = 1 },
+			{ name = "craft_pan", price = 55, max = 1 },
 		},
 	},
 	clinic = {

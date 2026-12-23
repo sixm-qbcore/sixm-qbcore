@@ -1,6 +1,10 @@
 local function language() return Config.text[LM.locale(Config.locale)] or Config.text.en end
 local word=LM.messages(language,Config.text.en)
 local function alert(p,key,kind,args) LM.ui.notify(p,word(key,args),kind) end
+-- Also for whoever is away: their phone (leonidamp_phone) keeps it.
+local function message(id,title,line)
+    pcall(call,"leonidamp_phone","notify",id,{app="jobs",title=title,text=line})
+end
 local function denied(p,reason)
     local key=tostring(reason)
     local localReasons=language().reasons or {}
@@ -70,6 +74,7 @@ local function session(p,place)
         if not ok then return denied(p,problem) end
         local fields={name=member.fullname,company=company().label,grade=newGrade and newGrade.label}
         alert(p,if newGrade then "gradeChanged" else "dismissed","success",fields)
+        message(id,company().label,word(if newGrade then "yourGrade" else "youDismissed",fields))
         local target=LM.players.getPlayerByCitizenId(id)
         if target then
             LM.ui.notify(target,word(if newGrade then "yourGrade" else "youDismissed",fields),"info",8000)
@@ -140,6 +145,7 @@ local function session(p,place)
         if not hired then return denied(p,problem) end
         alert(p,"hired","success",who)
         alert(target,"youHired","success",group)
+        message(target.citizenid,company().label,word("youHired",group))
     end
     if not valid() then return end
     while valid(true) do

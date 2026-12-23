@@ -62,7 +62,8 @@ Methods["bills.receipt"] = function(from, holder, id, delta, since, reasons, job
 	end
 	local rows = Core.db.all(
 		"SELECT delta, reason FROM leonidamp_transactions WHERE holder = ? AND at >= ? AND reason LIKE ?",
-		{ holder, since, "%" .. id .. "%" }
+		{ holder, since, "%" .. id .. "%" },
+		{ holder }
 	)
 	if not rows then return nil, "database" end
 	for _, row in rows do
@@ -75,7 +76,8 @@ Methods["bills.receipt"] = function(from, holder, id, delta, since, reasons, job
 	if #rows > 0 then
 		local company = Core.db.all(
 			"SELECT id FROM leonidamp_transactions WHERE holder = ? AND at >= ? AND reason LIKE ? LIMIT 1",
-			{ "society:" .. job, since, "%" .. id .. "%" }
+			{ "society:" .. job, since, "%" .. id .. "%" },
+			{ "society:" .. job }
 		)
 		if not company or #company > 0 then return nil, "database" end
 	end
@@ -90,7 +92,7 @@ end
 -- truncating the roster of companies with more than 500 members.
 Methods["jobcenter.bosses"] = function(from)
 	if from ~= "leonidamp_jobcenter" then return nil, "not_allowed" end
-	local rows = Core.db.all("SELECT DISTINCT job, job_grade FROM leonidamp_characters WHERE deleted_at IS NULL")
+	local rows = Core.db.all("SELECT DISTINCT job, job_grade FROM leonidamp_characters WHERE deleted_at IS NULL", nil, {})
 	if not rows then return nil, "database" end
 	local result = {}
 	for _, row in rows do
@@ -237,6 +239,7 @@ Methods["inventory.openStash"] = function(_, source, id, options)
 	if not inv.owner then
 		inv.label = Core.cleanText(options.label, 1, 60) or inv.label
 		inv.slots = LeonidaMP.int(options.slots, 1, 200) or inv.slots
+		inv.kind = (options.kind == "trunk" or options.kind == "glovebox") and options.kind or nil -- how the screen names it
 		inv.maxWeight = LeonidaMP.int(options.maxWeight, 1, 1000000000) or inv.maxWeight
 	end
 	if character.inventory == inv then
@@ -428,11 +431,13 @@ Methods["society.withdraw"] = function(from, name, citizenid, account, amount, r
 	end
 	return Core.society.exchange(name, c, account, amount, false, reason, from)
 end
-Methods["society.history"] = function(_, name, limit)
+-- A resource that asks for the account of its own name wants to know whether everything it did before is on the
+-- disk, whoever it was about (leonidamp_backpacks, leonidamp_carstorage, leonidamp_residence).
+Methods["society.history"] = function(from, name, limit)
 	if type(name) ~= "string" then
 		return nil, "unknown_society"
 	end
-	return Core.money.history("society:" .. name, nil, limit)
+	return Core.money.history("society:" .. name, nil, limit, name == from)
 end
 
 -- Vehicles
@@ -451,6 +456,9 @@ Methods["vehicle.buy"] = with_character(function(from, c, model, price, account,
 end)
 Methods["vehicle.recall"] = function(_, id, garage)
 	return Core.vehicles.recall(id, garage)
+end
+Methods["vehicle.move"] = function(_, id, garage, owner)
+	return Core.vehicles.move(id, garage, owner)
 end
 Methods["vehicle.get"] = function(_, id)
 	return Core.vehicles.get(id)
@@ -493,6 +501,9 @@ Methods["body.revive"] = function(_, source, position)
 end
 Methods["body.heal"] = function(_, source)
 	return Core.life.heal(source)
+end
+Methods["body.hurt"] = function(_, source, percent, floor)
+	return Core.life.hurt(source, percent, floor)
 end
 Methods["body.teleport"] = function(_, source, position)
 	return Core.life.teleport(source, position)

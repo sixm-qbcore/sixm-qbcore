@@ -127,10 +127,24 @@ local function view(r)
     end
     return ui
 end
+-- The round beside the camera of their phone (leonidamp_phone). Without one nothing happens; `on` false: it is over for them.
+local function phone(r,m,on)
+    local p,s=m.player,r.job.steps[r.step]
+    if not p.source then return end
+    local spec
+    if on and s then
+        local steps=#r.job.steps
+        local text=r.step.."/"..steps.."  "..StepName(s)
+        if #r.order>1 then text=Say("crewOf",{count=#r.order}).."  ·  "..text end
+        spec={app="trades",icon="briefcase",title=r.job.label,text=text,right=if r.test then nil else LM.currency(m.earned),
+            progress=math.clamp((r.step-1+(if r.left and r.total>0 then 1-r.left/r.total else 0))/steps,0,1)}
+    end
+    pcall(call,"leonidamp_phone","island",p.source,"farm",spec)
+end
 local function show(r)
     if not r.started or r.over then return end
     local state=view(r)
-    each(r,function(m) send(m.player,"state",state) end)
+    each(r,function(m) send(m.player,"state",state) phone(r,m,true) end)
 end
 local function endMember(r,m,lost)
     local p=m.player
@@ -154,6 +168,7 @@ local function finish(r,reason,args,style,lost)
         R.of[m.cid]=nil
         if p.source then
             send(p,"state",false)
+            phone(r,m)
             p:notify(Say(reason,args),style,8000)
             if m.earned>0 then p:notify(Say("earned",{price=LM.currency(m.earned)}),"success",8000) end
         end
@@ -176,6 +191,7 @@ function R.leave(p,why)
         if why and p.source then p:notify(Say(why,args),"warning",8000) end
         return finish(r,"stoppedBy",{name=p.fullname})
     end
+    phone(r,r.members[id])
     R.of[id],r.members[id],r.carShown=nil,nil,nil
     local index=table.find(r.order,id)
     if index then table.remove(r.order,index) end
@@ -536,6 +552,10 @@ function R.carOnMaps()
     end)
 end
 L.every(2000,R.carOnMaps)
+-- Said again now and then: a phone that was restarted knows of it soon.
+L.every(30000,function()
+    unique(function(r) if r.started and not r.over then each(r,function(m) phone(r,m,true) end) end end)
+end)
 N.listen(key..":car",function(src,body)
     local r=current(src)
     local who=player(src)
@@ -662,8 +682,11 @@ end
 function R.about(id)
     local r=type(id)=="string" and R.of[id]
     if not r or not r.from then return nil end
-    return {job=r.job.id,label=r.job.label,kind=(r.job.steps[r.step] or {}).kind,step=r.step,round=r.loop,
-        crew=#r.order,leader=r.leader,test=r.test}
+    local s,m=r.job.steps[r.step],r.members[id]
+    return {job=r.job.id,label=r.job.label,kind=(s or {}).kind,step=r.step,round=r.loop,
+        crew=#r.order,leader=r.leader,test=r.test,
+        name=s and StepName(s) or nil,steps=#r.job.steps,earned=m and m.earned or 0,total=r.total,left=r.left,
+        seconds=r.till and math.max(0,math.floor(r.till-now())) or nil}
 end
 E.on("playerLoaded",function(p)
     local id=p.citizenid
@@ -683,7 +706,10 @@ N.listen(key..":hello",function(src)
     if r and E.cooldown(src,"hello",1) then show(r) end
 end)
 L.listen("resource_stopping",function()
-    unique(function(r) if r.object then retired[r.object]=true end end)
+    unique(function(r)
+        if r.object then retired[r.object]=true end
+        each(r,function(m) phone(r,m) end)
+    end)
     for object in retired do remove_object(object) end
 end)
 L.every(600000,function()

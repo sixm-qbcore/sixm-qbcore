@@ -104,6 +104,14 @@ local function desk(p,key)
 	if chosen=="licence" then return nearby(p,chosen) end
 	net.emit(p.source,"leonidamp:client:run",chosen)
 end
+-- Whether "My home" stands in the ring: they own or rent one, or have a key, and leonidamp_residence runs.
+if type(net.limit)=="function" then net.limit("leonidamp:radial:home",3,1000) end
+net.on("leonidamp:radial:home",function(source)
+	local p=LeonidaMP.getPlayer(source)
+	if not p then return end
+	local ok,list=pcall(call,"leonidamp_residence","homesOf",source)
+	net.emit(source,"leonidamp:radial:home",ok and type(list)=="table" and next(list)~=nil)
+end)
 LeonidaMP.registerCommand("quick",{playersOnly=true,help="Radial menu actions",args={{name="key",type="string"}}},function(ctx,args)
 	local p,key=ctx.player,args.key
 	if not ready(p) or not LeonidaMP.cooldown(p.source,"quick",0.35) then return end

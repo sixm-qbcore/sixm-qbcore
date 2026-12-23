@@ -89,8 +89,14 @@ local function allowed()
 		and not (type(IsTitleOverlayOpen) == "function" and IsTitleOverlayOpen())
 end
 
+-- Whether they have a home or a key to one, as leonidamp_residence said when the menu was last opened. The ring has room
+-- for seven: "My home" stands in the place of the map's icons, which are a page of "Edit UI" as well.
+local home = false
+
+-- Label, what it does, and its picture when it is another one.
 local function action(entry)
 	local job = LeonidaMP.player.job
+	if entry[3] == "blips" and home then return "My home", "home", "home" end
 	if entry[3] == "phone" and Page.callMode=="incoming" then return "Answer", "answer" end
 	if entry[3] == "phone contacts" and Page.callMode and Page.callMode~="idle" then
 		return Page.callMode=="incoming" and "Decline" or "Hang up","hangup"
@@ -110,8 +116,8 @@ local function display(index)
 	local page, items = pages[index] or role(), {}
 	if not page then return display(1) end
 	for _, entry in page[2] do
-		local label = action(entry)
-		table.insert(items, {label = label, icon = entry[2]})
+		local label, _, icon = action(entry)
+		table.insert(items, {label = label, icon = icon or entry[2]})
 	end
 	table.insert(items, {label = "Previous", icon = "left"})
 	table.insert(items, {label = "Next", icon = "right"})
@@ -159,8 +165,17 @@ local function toggle()
 	if p and p.metadata and p.metadata.cuffed=="rope" and not p.metadata.isDead then
 		return execute("struggle")
 	end
-	if allowed() then display(1) end
+	if allowed() then
+		net.emit("leonidamp:radial:home")
+		display(1)
+	end
 end
+net.on("leonidamp:radial:home", function(has)
+	if home ~= (has == true) then
+		home = has == true
+		Page.refreshRadial()
+	end
+end)
 
 register_command("radial", toggle, {help = "Open quick actions (F1)"})
 on("tick", function()
@@ -173,6 +188,7 @@ on("tick", function()
 	end
 end)
 LeonidaMP.on("playerUnloaded", function()
+	home = false
 	if Page.radialOpen() then Page.hide("menu") end
 end)
 

@@ -88,9 +88,12 @@ Config = {
 	inventory = {
 		slots = 30,
 		maxWeight = 30000, -- grams
-		layout = "stacked", -- stacked, belt or sides
+		layout = "stacked", -- from the older screen; changes nothing any more
 		walk = true, -- mouse and keyboard, on foot
 		stillView = true, -- keep the viewing direction while using the cursor
+		-- The keys of the first five slots, also with the inventory closed. {}: none. Only while nothing else is
+		-- open: a menu, the chat, the console, the phone and the quick actions keep their number keys.
+		quickKeys = { "1", "2", "3", "4", "5" },
 		-- Shared until expiry or restart. Each character can start up to perPlayer piles.
 		drop = { enabled = true, minutes = 15, perPlayer = 8 },
 	},

@@ -17,6 +17,10 @@ Config = {
 	-- Where the client's money goes. Parts and repairs have to be bought: `supplier` percent of their price leaves the
 	-- server. Of what is left, labour included, `company` percent go to the company account, the rest to the mechanic.
 	money = { supplier = 40, company = 50, account = "bank" },
+
+	-- What a paid repair leaves the mechanic to take along, for the benches of leonidamp_craftbench: up to `body` pieces for a
+	-- body that is all gone, less for less damage, and `door` for each broken door. nil: nothing.
+	scrap = { item = "scrap", body = 3, door = 1 },
 }
 
 -- What players read. {words in braces} are filled in: keep them as they are.
@@ -66,6 +70,8 @@ Config.text = {
 		repairBack = "The repair didn't work: you got {price} back.",
 		earned = "{amount} for your work.",
 		done = "Done, and paid: {price}.",
+		scrap = "The broken parts are yours: {count} x {item}.",
+		scrapLeft = "Your pockets are too full for the broken parts.",
 		reason = "Workshop",
 		backReason = "Workshop: money back",
 		companyReason = "Work by {name}",
@@ -148,6 +154,8 @@ Config.text = {
 		repairBack = "La réparation n'a pas marché : {price} vous ont été rendus.",
 		earned = "{amount} pour votre travail.",
 		done = "Fini, et payé : {price}.",
+		scrap = "Les pièces cassées sont à vous : {count} x {item}.",
+		scrapLeft = "Vos poches sont trop pleines pour les pièces cassées.",
 		reason = "Atelier",
 		backReason = "Atelier : remboursement",
 		companyReason = "Travail de {name}",

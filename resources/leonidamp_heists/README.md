@@ -16,7 +16,7 @@ General shops (`Config.counters`) can be hit with `/heist` and need no place.
 
 ## Dependencies
 
-`leonidamp_core`, `leonidamp_lib`, `leonidamp_bridge`. Optional: `leonidamp_incidents` for the police's call (without it, police on duty get a notice and a line in the chat), `leonidamp_emotes` for hands up, `leonidamp_shops` for the general shops.
+`leonidamp_core`, `leonidamp_lib`, `leonidamp_bridge`. Optional: `leonidamp_incidents` for the police's call (without it, police on duty get a notice and a line in the chat), `leonidamp_emotes` for hands up, `leonidamp_shops` for the general shops. `leonidamp_residence`: no heist begins inside a home, and the server's log names the place.
 
 ## Configuration
 

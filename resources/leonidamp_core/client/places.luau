@@ -6,19 +6,28 @@ local all = {}
 local near = nil
 
 -- A spot of another resource's own, such as the next door of a round: it asks for our prompt while the player
--- stands there, says it again at least once a second, and hears whether the key was pressed meanwhile.
+-- stands there, says it again at least once a second, and hears whether the key was pressed meanwhile. Second value:
+-- whether a menu, a form or a screen of ours is open, also one the player walks about with, or anybody cleared the
+-- screen. Third: the same without the cleared screen, for whoever cleared it. One at a time, the first to ask; but
+-- whoever has a list open (holdNumbers) goes before it, so that the key is the list's.
 local guest = nil -- {name, till, pressed, place}
 if type(provide) == "function" then
 	provide("prompt", function(name, text)
 		if type(name) ~= "string" or name == "" or #name > 64 then
 			return false
 		end
+		local ours = Page.isOpen()
+		local open = ours or Page.clear()
 		local here = guest and now() < guest.till and guest or nil
+		local wants = type(text) == "string" and text ~= ""
 		if here and here.name ~= name then
-			return false -- another one has it
-		elseif type(text) ~= "string" or text == "" then
+			if not (wants and Places.holdsNumbers(name)) then
+				return false, open, ours -- another one has it
+			end
+			here = nil
+		elseif not wants then
 			guest = nil
-			return false
+			return false, open, ours
 		end
 		if not here or here.place.prompt ~= Page.short(text) then
 			here = { name = name, till = 0, pressed = false, place = { prompt = Page.short(text), guest = true } }
@@ -26,7 +35,7 @@ if type(provide) == "function" then
 		local pressed = here.pressed
 		here.till, here.pressed = now() + 1, false
 		guest = here
-		return pressed
+		return pressed, open, ours
 	end)
 end
 

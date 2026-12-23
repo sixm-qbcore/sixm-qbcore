@@ -1,0 +1,139 @@
+/* ---- The page */
+html{font-size:clamp(12px,min(.8333vw,1.4815vh),32px)}
+body{height:100vh;overflow:hidden;font-size:max(14px,1rem);line-height:1.35;font-variant-numeric:tabular-nums;cursor:default}
+[hidden]{display:none !important}
+h1,h2,h3,p,ul{margin:0;padding:0}
+button{padding:0;border:0;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}
+svg{fill:currentColor;flex:none;width:1.25rem;height:1.25rem}
+img{display:block;flex:none;object-fit:contain}
+.btn{height:2.75rem;padding:0 1.125rem;font-size:max(14px,1rem);white-space:nowrap}
+.btn .kbd{font-style:normal;background:none;border-color:currentColor}
+.eyebrow{font-size:max(13px,.95rem)}
+.kbd{font-size:max(12px,.8rem)}
+.input{height:2.75rem;font-size:max(14px,1rem);user-select:text}
+.input::placeholder{color:var(--muted)}
+*{scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
+:focus-visible{outline-offset:-2px}
+#bench{position:fixed;inset:0}
+#bench.is-closing{pointer-events:none}
+
+/* Other scripts have no slanted capitals: upright, in the system's own type, with room above and below. */
+.script,h2.script,.now b .script{font-family:var(--font-sans);font-style:normal;font-weight:600;text-transform:none;line-height:1.4}
+.plate.script{font:600 1.625rem/1.45 var(--font-sans);text-transform:none;padding:.05em .4em}
+.plate.script>span{font:inherit}
+h2.script{font-size:1.5rem}
+#bench .upright{font-family:var(--font-sans);font-style:normal;font-weight:600;text-transform:none;letter-spacing:0;line-height:1.35}
+.now b:has(.script){font-style:normal;text-transform:none}
+/* A number with its unit, or two with a stroke, read the same in every direction. */
+.need strong,.now time,.row small bdi,.step output{direction:ltr;unicode-bidi:isolate}
+#bench:not([data-input=pad]) .button,#bench[data-input=pad] .key{display:none}
+
+/* ---- The bench: what can be made, the one that is chosen, the work */
+#panel{position:absolute;inset:0;margin:auto;width:min(94vw,76rem);height:min(90vh,52rem);display:grid;grid-template:auto auto minmax(0,1fr) auto / minmax(0,1fr) minmax(0,1.12fr)}
+#bench.is-open #panel{animation:m-pop-in var(--dur-3) var(--ease-out) both}
+#bench.is-closing #panel{animation:m-drop var(--dur-exit) var(--ease-in) both}
+@keyframes m-drop{to{opacity:0;transform:translateY(var(--rise))}}
+[data-folded] #panel,#bench:not([data-folded]) #strip{display:none}
+header{grid-column:1/-1;display:flex;align-items:flex-end;gap:.75rem;padding:1.375rem 1.5rem 1.125rem}
+.plate{margin-top:.375rem;font-size:2.25rem;overflow-wrap:anywhere}
+[dir="rtl"] .plate{transform-origin:right}
+#find{position:relative;flex:0 1 20rem;margin-inline-start:auto;color:var(--muted)}
+#find svg{position:absolute;inset-inline-start:.875rem;top:.8rem;width:1.125rem;height:1.125rem;pointer-events:none}
+#find input{padding-inline-start:2.625rem}
+#tabs{grid-column:1/-1;display:flex;gap:1.625rem;padding:0 1.5rem;border-bottom:1px solid var(--line-strong);overflow:hidden}
+.tab{display:flex;align-items:center;gap:.5rem;padding:.5rem 0 .6875rem;font-size:max(14px,1.0625rem);border-bottom:.1875rem solid transparent;white-space:nowrap}
+.tab svg{width:1.125rem;height:1.125rem}
+.tab:hover{color:var(--fg)}
+
+/* ---- The list */
+#list{position:relative;display:grid;grid-auto-rows:max-content;align-content:start;gap:1px;min-height:0;overflow:hidden auto;background:var(--surface);border-inline-end:1px solid var(--line-strong)}
+.row{position:relative;z-index:1;display:grid;grid-template-columns:3rem minmax(0,1fr) auto;align-items:center;gap:.875rem;min-height:4rem;padding:.5rem 1.25rem .5rem 1.5rem;box-shadow:0 1px 0 var(--line)}
+.pic{display:grid;place-items:center;background:var(--ink);border:1px solid var(--line)}
+.row .pic{width:3rem;height:3rem}
+.row .pic img{width:2.625rem;height:2.625rem}
+.row .pic :is(svg,img){transition:transform var(--dur-1) var(--ease-out)}
+.row:hover .pic :is(svg,img){transform:translateY(-2px)}
+.row b{display:block;font-size:max(14px,1.0625rem);font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.row small{color:var(--muted);font-size:max(13px,.875rem)}
+.row .state{display:grid;place-items:center;min-width:2rem;height:2rem;padding:0 .4rem;font:italic 800 1.25rem/1 var(--font-display);background:var(--plate-bg);color:var(--plate-fg)}
+.row[data-why] .pic :is(svg,img),.row[data-why] b{opacity:.66}
+.row[data-why] .state{background:none;color:var(--muted);border:1px solid var(--line-strong)}
+.row .state svg{width:1rem;height:1rem}
+.m-select{border-inline-start-width:.25rem;z-index:0}
+.empty{padding:2.5rem 1.5rem;color:var(--muted)}
+
+.row .pic svg{width:1.625rem;height:1.625rem}
+
+/* ---- The one that is chosen */
+#detail{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;background:var(--bg)}
+.top{display:grid;grid-template-columns:7rem minmax(0,1fr);gap:1.25rem;align-items:center;padding:1.25rem 1.5rem}
+.top .pic{width:7rem;height:7rem;background:var(--surface);border-color:var(--line-strong);border-bottom:.25rem solid var(--accent)}
+.top .pic svg{width:3.75rem;height:3.75rem}
+.top .pic img{width:6rem;height:6rem}
+h2{font:italic 800 1.875rem/1 var(--font-display);text-transform:uppercase;overflow-wrap:anywhere;text-wrap:balance}
+.top p{margin-top:.375rem;color:var(--muted)}
+.facts{display:flex;flex-wrap:wrap;gap:.375rem;margin-top:.75rem}
+.chip{padding:.2rem .5rem;font-size:max(12px,.8125rem);border-color:var(--line-strong)}
+.chip svg{width:.875rem;height:.875rem}
+.needs{min-height:0;overflow:hidden auto;padding:0 1.5rem 1rem}
+.needs h3{margin:.375rem 0 .5rem;font:italic 700 max(13px,.95rem)/1.2 var(--font-display);text-transform:uppercase;color:var(--muted)}
+.needs ul{display:grid;gap:1px;list-style:none;background:var(--line);border:1px solid var(--line-strong)}
+.needs ul+h3{margin-top:1rem}
+.need{display:grid;grid-template-columns:1.5rem minmax(0,1fr) auto 1.25rem;align-items:center;gap:.75rem;min-height:2.75rem;padding:.375rem .875rem;background:var(--surface)}
+.need>svg{justify-self:center;width:1.375rem;height:1.375rem}
+.need>img{width:2rem;height:2rem;margin:-.25rem}
+.need strong{font:italic 700 1.1875rem/1 var(--font-display);text-transform:uppercase}
+.need strong i{color:var(--muted);font-style:inherit}
+.need .mark{display:grid;place-items:center;width:1.25rem;height:1.25rem;color:var(--ok)}
+.need .mark svg{width:.875rem;height:.875rem}
+.need.lack .mark{background:var(--accent);color:var(--white,#fff)}
+.need .bar{grid-column:2/-1;height:.4375rem}
+.order{display:flex;align-items:center;gap:.75rem;padding:1rem 1.5rem;border-top:1px solid var(--line-strong)}
+.step{display:flex;border:1px solid var(--line-strong);background:var(--ink)}
+.step button{display:grid;place-items:center;width:2.75rem;height:3.125rem}
+.step button:hover:enabled{background:var(--raised)}
+.step button:disabled{color:var(--muted);opacity:.5;cursor:default}
+.step svg{width:.875rem;height:.875rem}
+.step output{display:grid;place-items:center;min-width:3rem;border-inline:1px solid var(--line-strong);font:italic 800 1.625rem/1 var(--font-display)}
+#make{flex:1;height:3.25rem;font-size:max(17px,1.375rem)}
+#make:disabled{opacity:1;background:var(--surface);color:var(--muted);box-shadow:inset 0 0 0 1px var(--line-strong)}
+.nothing{display:grid;place-items:center;grid-row:1/-1;padding:2rem;color:var(--muted)}
+
+/* ---- The work: one progress, what waits, what lies on the bench */
+footer{grid-column:1/-1;display:flex;min-height:5.5rem;border-top:1px solid var(--line-strong);background:var(--ink)}
+#work{flex:1;min-width:0;display:grid;align-content:center;gap:.5rem;padding:.75rem 1.5rem}
+#work p{color:var(--muted)}
+.told{display:flex;align-items:center;gap:.5rem;color:var(--fg) !important;font-weight:600}
+.told::before{content:"";flex:none;width:.25rem;height:1.125rem;background:var(--fg)}
+.told[data-kind=success]::before{background:var(--ok)}
+.told:is([data-kind=error],[data-kind=warning])::before{background:var(--accent)}
+.now{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.25rem .875rem}
+.now>:is(svg,img){grid-row:1/3;width:2rem;height:2rem}
+.now>img{width:2.5rem;height:2.5rem;margin:-.25rem}
+.now b{font:italic 700 max(15px,1.125rem)/1.2 var(--font-display);text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.now b i{color:var(--muted)}
+.now time{font:italic 800 1.25rem/1 var(--font-display);text-transform:uppercase}
+.run{grid-column:2/-1;height:.5625rem;background:var(--surface);border:1px solid var(--line-strong);overflow:hidden}
+.run i{display:block;height:100%;background:var(--fg);transform-origin:left;animation:fill var(--ms) linear var(--gone) both}
+[dir="rtl"] .run i{transform-origin:right}
+/* How far the piece is stays true with less motion too. */
+#bench .run i{animation-duration:var(--ms) !important;animation-delay:var(--gone) !important}
+@keyframes fill{from{transform:scaleX(0)}}
+.queue{display:flex;gap:.375rem;overflow:hidden}
+.queue button:first-child{flex:none}
+.queue button{display:flex;align-items:center;gap:.4375rem;min-width:0;height:2rem;padding:0 .625rem;background:var(--surface);border:1px solid var(--line-strong);font-size:max(13px,.875rem)}
+.queue button:hover{border-color:var(--fg)}
+.queue span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.queue :is(svg,img){width:1.125rem;height:1.125rem}
+.queue svg:last-child{width:.625rem;height:.625rem;color:var(--muted)}
+#shelf{display:flex;align-items:center;gap:1rem;max-width:46%;padding:.75rem 1.5rem;border-inline-start:1px solid var(--line-strong);background:var(--surface)}
+#shelf .things{display:flex;gap:.25rem;margin-top:.375rem}
+#shelf .pic{position:relative;width:2.5rem;height:2.5rem}
+#shelf .pic svg{width:1.375rem;height:1.375rem}
+#shelf .pic img{width:2.125rem;height:2.125rem}
+#shelf .pic em{position:absolute;inset-inline-end:0;bottom:0;padding:0 .1875rem;background:var(--plate-bg);color:var(--plate-fg);font:700 max(12px,.75rem)/1.2 var(--font-mono)}
+#shelf .more{align-self:center;padding:0 .25rem;font-weight:600}
+
+/* ---- Folded: the work goes on beside the game */
+#strip{position:absolute;inset-inline:0;bottom:22vh;margin-inline:auto;width:min(90vw,26rem);padding:.75rem 1rem .875rem;background:var(--overlay)}
+#bench.is-open #strip{animation:m-pop-in var(--dur-2) var(--ease-out) both}

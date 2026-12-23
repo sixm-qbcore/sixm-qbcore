@@ -72,6 +72,17 @@ Templates = {
 		},
 	},
 	{
+		label = T("Scrap yard", "Casse automobile"),
+		about = T("Pick good metal out of the heap. It isn't bought here: benches make things of it.", "Triez le bon métal dans le tas. On ne l'achète pas ici : il sert aux établis."),
+		icon = "blip_ambient_toolbox", colour = "white",
+		crew = 4, cooldown = 10, levelXp = 0,
+		steps = {
+			{ kind = "gather", label = T("Search the heap", "Fouillez le tas"), prompt = T("Search for metal", "Chercher du métal"),
+				count = 8, seconds = 8, gesture = "search", stock = 4, back = 4,
+				draw = { { name = "scrap", weight = 60 }, { name = "", weight = 40 } } },
+		},
+	},
+	{
 		label = T("County Water and Sewage", "Eaux et assainissement du comté"),
 		about = T("Meters to read, drains to clear, tanks to empty, water to test.", "Compteurs à relever, égouts à déboucher, cuves à vider, eau à analyser."),
 		icon = "blip_ambient_safehouse_repair", colour = "green",

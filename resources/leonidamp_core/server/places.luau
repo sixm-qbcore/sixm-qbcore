@@ -251,7 +251,8 @@ function Places.add(def: any)
 	local id = last_id
 	Core.db.append(
 		"INSERT INTO leonidamp_places(id, type, name, label, x, y, z, heading, data, created_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
-		{ id, def.type, name, label, at.x, at.y, at.z, heading, next(data) == nil and "{}" or json.encode(data), os.time() }
+		{ id, def.type, name, label, at.x, at.y, at.z, heading, next(data) == nil and "{}" or json.encode(data), os.time() },
+		{ "places" } -- their names are theirs alone, so all of them keep one order
 	)
 	local p = { id = id, type = def.type, name = name, label = label, x = at.x, y = at.y, z = at.z, heading = heading, data = data }
 	all[id] = p
@@ -263,7 +264,7 @@ local function save(p)
 	Core.db.touch("place:" .. p.id, function()
 		return "UPDATE leonidamp_places SET label = ?, x = ?, y = ?, z = ?, heading = ?, data = ? WHERE id = ?",
 			{ p.label, p.x, p.y, p.z, p.heading, next(p.data) == nil and "{}" or json.encode(p.data), p.id }
-	end)
+	end, { "places" })
 	tell_all()
 end
 
@@ -286,7 +287,7 @@ local function save(p)
 	Core.db.touch("place:" .. p.id, function()
 		return "UPDATE leonidamp_places SET label = ?, x = ?, y = ?, z = ?, heading = ?, data = ? WHERE id = ?",
 			{ p.label, p.x, p.y, p.z, p.heading, next(p.data) == nil and "{}" or json.encode(p.data), p.id }
-	end)
+	end, { "places" })
 	tell_all()
 end
 
@@ -378,7 +379,7 @@ function Places.remove(id: any)
 		return nil, "in_config"
 	end
 	all[id] = nil
-	Core.db.append("DELETE FROM leonidamp_places WHERE id = ?", { id })
+	Core.db.append("DELETE FROM leonidamp_places WHERE id = ?", { id }, { "places" })
 	tell_all()
 	return true
 end

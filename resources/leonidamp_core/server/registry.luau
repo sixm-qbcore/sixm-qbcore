@@ -104,6 +104,7 @@ function Registry.item(name: string, def)
 		stack = def.stack ~= false,
 		usable = use ~= nil or (old ~= nil and old.usable) or false,
 		weapon = use and use.weapon or nil,
+		kind = def.kind, rarity = def.rarity, gear = def.gear, -- see server/item_looks.luau
 	}
 	tell("items")
 	return true

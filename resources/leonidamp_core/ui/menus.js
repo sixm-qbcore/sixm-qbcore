@@ -189,6 +189,10 @@
 				row.classList.add('ph-app','ph-'+apps[i]);
 				row.setAttribute('title',text(shown.items[i].description));
 				row.replaceChildren(h('span',{class:'ph-tile'},glyph(apps[i])),h('span',{},labels[i]));
+			} else if (!['Answer','Decline','Cancel call','End call'].includes(label)) {
+				// An app that another resource brings, in the server's language: its own icon says what it is.
+				row.classList.add('ph-app');
+				row.replaceChildren(h('span',{class:'ph-tile'},icon(shown.items[i].icon)),h('span',{},label));
 			} else {
 				const pick = shown.items[i].label === 'Answer';
 				row.classList.add('ph-pick',pick?'yes':'no');

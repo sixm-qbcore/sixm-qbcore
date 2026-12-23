@@ -10,6 +10,20 @@ fill(Config.dealership,{
  sale={grade=0,reach=4,margins={0,5,10,20},wait=60,pause=60,command="offer"},
  spotRoom=3.5,
 })
+-- The materials and tools of leonidamp_craftbench, at the prices of config.luau. An item that no resource
+-- has registered isn't on the shelf.
+if Config.materials==nil then Config.materials=true end
+if Config.materials and Config.stock.hardware then
+ local sold={}
+ for _,stock in Config.stock do for _,line in stock.items or {} do sold[line.name]=true end end
+ for _,line in {
+  {name="scrap",price=20},{name="craft_timber",price=14},{name="craft_cloth",price=9},{name="craft_fixings",price=4},
+  {name="craft_wiring",price=12},{name="craft_toolset",price=120,max=1},{name="craft_sewingkit",price=40,max=1},{name="craft_pan",price=55,max=1},
+ } do
+  if not sold[line.name] then table.insert(Config.stock.hardware.items,line)end
+ end
+ Config.materials=false -- they are listed now, as in the config.luau that ships
+end
 for language,words in {
  en={
   sellBeside = "Offer it to the person beside you",

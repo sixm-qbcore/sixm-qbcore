@@ -46,6 +46,10 @@ local function randomize(source)
 end
 local busy,pages,waiters,blind={},{},{},{}
 local seq=0
+-- The result stays with them, as a letter in their phone (leonidamp_phone).
+local function letter(p,subject,body,app)
+ pcall(call,"leonidamp_phone","mail",p.citizenid,{from=tr("place"),subject=subject,body=body,actions=app and {{label=subject,app=app}} or nil})
+end
 local function send(id,event,...)LM.network.send(id,"leonidamp_school:"..event,...)end
 local function receive(event,fn)LM.network.listen("leonidamp_school:"..event,fn)end
 local function resume(id,value)
@@ -122,6 +126,9 @@ local function quiz(p,site)
  p:setMeta("school",data)
  if not p.source then return end
  local verdict=tr(success and "theoryPassed" or "theoryFailed",{count=count,need=passedAt,right=score})
+ local notes={verdict}
+ for _,row in review do table.insert(notes,row[1].."\n"..row[2])end
+ letter(p,tr("theory"),table.concat(notes,"\n\n"))
  if tablet and valid(p) and p:isNear(site,10)then
   local words={title=tr("theory"),verdict=verdict,review=tr("review"),perfect=tr("perfect"),done=tr("done")}
   send(p.source,"tablet",{result={passed=success,right=score,count=count,wrong=review,words=words}})
@@ -180,6 +187,7 @@ local function finish(run,errorKey)
   local permits=copy(p:getMeta("licences"))
   permits[id]=true
   if p:setMeta("licences",permits)then p:notify(tr("testPassed",{licence=title(id)}),"success",10000)
+   letter(p,title(id),tr("testPassed",{licence=title(id)}),"identity")
   else refund(p,run.wallet,run.spec.price)p:notify(tr("notSaved"),"error")end
  end)
 end

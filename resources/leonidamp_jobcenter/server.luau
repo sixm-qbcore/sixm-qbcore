@@ -186,6 +186,21 @@ local function details(p,site,j)
  elseif selected=="apply" then submit(p,site,j)
  elseif selected=="withdraw" and item and erase(item) then p:notify(tr("withdrawn",{job=name}))end
 end
+-- The boss's answer. True, or nil, why and how to say it.
+local function decide(p,j,a,accepted)
+ if not manager(p,j) then return nil,"notBoss","error" end
+ if not table.find(book.applications,a) or a.job~=j then return nil,"gone","warning" end
+ if accepted then
+  if a.accepted or not entry(j) then return nil,"gone","warning" end
+  a.at,a.accepted=os.time(),true
+  if not commit() then return nil,"failed","error" end
+ elseif not erase(a) then return nil,"failed","error" end
+ local title=lookup(j).label
+ local candidate=LM.players.getPlayerByCitizenId(a.citizenid)
+ if candidate then candidate:notify(tr(accepted and "acceptedNews" or "refusedNews",{job=title}),"info",10000)end
+ pcall(call,"leonidamp_phone","notify",a.citizenid,{app="jobs",title=title,text=tr(accepted and "acceptedNews" or "refusedNews",{job=title}),params={tab="find"}})
+ return true
+end
 local function review(p,j,a)
  local rank=entry(j)
  local rows={{label=a.text,disabled=true}}
@@ -195,18 +210,18 @@ local function review(p,j,a)
  local title=lookup(j).label
  local choice=p:menu({title=a.name,subtitle=title,items=rows})
  if not choice then return end
- if not manager(p,j) then return p:notify(tr("notBoss"),"error")end
- if not table.find(book.applications,a) or a.job~=j then return p:notify(tr("gone"),"warning")end
  local accepted=choice=="accept"
- if accepted then
-  if a.accepted or not entry(j) then return p:notify(tr("gone"),"warning")end
-  a.at,a.accepted=os.time(),true
-  if not commit() then return fail(p)end
- elseif choice~="refuse" or not erase(a) then return fail(p)end
- local candidate=LM.players.getPlayerByCitizenId(a.citizenid)
- if candidate then candidate:notify(tr(accepted and "acceptedNews" or "refusedNews",{job=title}),"info",10000)end
+ local ok,key,kind=decide(p,j,a,accepted)
+ if not ok then return p:notify(tr(key),kind)end
  if accepted then p:notify(tr("hired",{name=a.name}),"success",8000)
  else p:notify(tr("refused",{name=a.name}))end
+end
+-- newLine: what people read, or nil: hiring on or off.
+local function settle(j,newLine)
+ local settings=book.companies[j] or {}
+ if newLine then settings.line=newLine else settings.hiring=settings.hiring==false end
+ book.companies[j]=settings
+ return commit()
 end
 local function manage(p)
  local j=p.job.name
@@ -228,10 +243,7 @@ local function manage(p)
    newLine=sanitize(p,form.text or "")
    if not newLine then continue end
   end
-  local settings=book.companies[j] or {}
-  if newLine then settings.line=newLine else settings.hiring=settings.hiring==false end
-  book.companies[j]=settings
-  if not commit() then return fail(p)end
+  if not settle(j,newLine) then return fail(p)end
   if newLine then p:notify(tr("lineSaved"),"success")end
  end
 end
@@ -294,4 +306,71 @@ LM.events.on("playerLoaded",function(p)
   elseif not a.accepted and a.job==p.job.name then n+=1 end
  end
  if p.job.grade.isBoss and n>0 then p:notify(tr("pending",{command=cfg.command or "",count=n}),"info",10000)end
+end)
+
+-- What leonidamp_phone asks for somebody with a phone in hand: call("leonidamp_jobcenter","phoneAsk",source,citizenid,what,args,ticket).
+-- True: it is being done, and the event leonidamp:phone:answer(ticket,{value} or {why,words}) follows: an export may not wait. The same functions as the menus use.
+local asks={}
+-- Taking a job, applying and resigning stay in person, at a job center.
+function asks.jobs(p)
+ local owners=LM.sdk.call("jobcenter.bosses")
+ if not owners then return nil,"other",tr("failed")end
+ local list={}
+ for _,line in cfg.jobs do
+  local def=lookup(line.name)
+  if not def then continue end
+  local grade=entry(line.name)
+  local a=find(p,line.name)
+  table.insert(list,{id=line.name,label=def.label,about=info(line.name),pay=grade and (grade.salary or 0) or nil,state=mode(line.name,owners),
+   mine=p.job.name==line.name,asked=a and (a.accepted and "accepted" or "waiting") or nil})
+ end
+ return {list=list,most=cfg.applications}
+end
+-- Only for a boss, and only where the command is open to them as well.
+local function boss(p)return cfg.command~=nil and manager(p,p.job.name) end
+function asks.company(p)
+ if not boss(p) then return nil,"notBoss",tr("notBoss")end
+ local j=p.job.name
+ local grade=entry(j)
+ local list={}
+ for _,a in book.applications do
+  if a.job==j then table.insert(list,{id=a.citizenid,name=a.name,text=a.text,at=a.at,accepted=a.accepted==true})end
+ end
+ return {label=lookup(j).label,hiring=(book.companies[j] or {}).hiring~=false,line=info(j),length=cfg.length,grade=grade and grade.label or nil,list=list}
+end
+-- args {id = whose, yes}
+function asks.answer(p,args)
+ if not boss(p) then return nil,"notBoss",tr("notBoss")end
+ for _,a in book.applications do
+  if a.citizenid==args.id and a.job==p.job.name then
+   local ok,key=decide(p,p.job.name,a,args.yes==true)
+   if not ok then return nil,key,tr(key)end
+   return true
+  end
+ end
+ return nil,"gone",tr("gone")
+end
+-- args {hiring} or {line}
+function asks.set(p,args)
+ if not boss(p) then return nil,"notBoss",tr("notBoss")end
+ local j,line=p.job.name,nil
+ if type(args.line)=="string" then
+  line=args.line
+  if #line>4*cfg.length or (utf8.len(line) or math.huge)>cfg.length then return nil,"tooLong",tr("tooLong",{max=cfg.length})end
+  line=LM.lib.trim((line:gsub("%c"," ")))
+ elseif type(args.hiring)~="boolean" then return nil,"invalid"
+ elseif args.hiring==((book.companies[j] or {}).hiring~=false) then return true end
+ if not settle(j,line) then return nil,"failed",tr("failed")end
+ return true
+end
+provide("phoneAsk",function(source,citizenid,what,args,ticket)
+ local p=LM.players.getPlayer(source)
+ local fn=type(what)=="string" and asks[what]
+ if not p or p.citizenid~=citizenid or not fn or type(args)~="table" or type(ticket)~="string" then return nil end
+ LM.events.thread(function()
+  local ok,value,why,words=pcall(fn,p,args)
+  if not ok then print("error: phoneAsk "..what..": "..tostring(value)) value,why,words=nil,"other",nil end
+  emit("leonidamp:phone:answer",ticket,{value=value,why=why,words=words})
+ end)
+ return true
 end)

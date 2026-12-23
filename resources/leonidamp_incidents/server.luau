@@ -49,8 +49,11 @@ local function sendMap(p)
 	mapped[p.source] = #list > 0 or nil
 	LM.network.send(p.source, "leonidamp_incidents:map", list, Config.pulseEvery)
 end
+-- For phones: the calls, or who goes, are others now.
+local function changed() emit("leonidamp:incidents:changed") end
 local function sendMaps()
 	for _, p in LM.players.getPlayers() do sendMap(p) end
+	changed()
 end
 
 local function key(name) return string.upper(Config.keys[name]) end
@@ -133,6 +136,19 @@ local function forget(id)
 	return true
 end
 
+-- Somebody who calls or is down in a home of leonidamp_residence they live in or have a key of: its name says where.
+-- Not for the rest, such as a crime somebody saw: that would name who lives there.
+local function home_of(source)
+	local ok, id = pcall(call, "leonidamp_residence", "homeAt", source)
+	if not ok or type(id) ~= "number" then return nil end
+	local found, list = pcall(call, "leonidamp_residence", "homesOf", source)
+	for _, home in if found and type(list) == "table" then list else {} do
+		if home.id == id then return Rules.line(home.name, 60) end
+	end
+	return nil
+end
+local HELP = { call = true, down = true, medical = true }
+
 -- See README.md for the fields. The number of the incident, or nil and why. Nobody able to go: it isn't kept.
 provide("alert", function(def)
 	if not LM.ready() then return nil, "not_ready" end
@@ -140,6 +156,7 @@ provide("alert", function(def)
 	if not incident then return nil, why end
 	local subject = def.except and LM.players.getPlayer(def.except)
 	incident.except = subject and subject.citizenid or nil
+	if not incident.place and HELP[incident.kind] then incident.place = home_of(def.except or (incident.from and incident.from.id)) end
 	local reached = {}
 	for _, p in LM.players.getPlayers() do
 		if hears(p, incident) and able(p) then table.insert(reached, p) end
@@ -193,17 +210,23 @@ end
 -- No longer responding: their route goes with it, and the colleagues hear it.
 local function step_down(p, source, incident)
 	incident.going[source] = nil
+	changed()
 	if here(p) then LM.network.send(source, "leonidamp_incidents:route", { id = incident.id, off = true }) end
 	colleagues(incident, p, say("left", { name = p.fullname, title = incident.title }))
 end
 
+-- What keeps them from this call: a key of the texts, or nil.
+local function kept_from(p, incident)
+	if not incident or not live(incident.id) or not hears(p, incident) then return "gone" end
+	return if able(p) then nil else "unable"
+end
 local function respond(p, incident)
-	if not incident or not live(incident.id) or not hears(p, incident) then
-		p:notify(say("gone"), "warning")
-	elseif not able(p) then
-		p:notify(say("unable"), "error")
+	local why = kept_from(p, incident)
+	if why then
+		p:notify(say(why), if why == "gone" then "warning" else "error")
 	elseif not incident.going[p.source] then
 		incident.going[p.source] = p
+		changed()
 		drive(p, incident)
 		p:notify(say("going", { title = incident.title }), "success", Config.notice)
 		colleagues(incident, p, say("other", { name = p.fullname, title = incident.title }))
@@ -238,6 +261,15 @@ local function goers(incident)
 	return #names > 0 and say("goers", { names = table.concat(names, ", ") }) or say("alone")
 end
 
+-- They answered it somewhere else than with the keys.
+local function answered(p, incident)
+	local desk = desks[p.source]
+	if desk and desk.asked == incident.id then
+		close(p, desk)
+		askNext(p)
+	end
+end
+
 local reading = {} -- source -> player: one board each
 
 local function choose(p, incident)
@@ -257,11 +289,7 @@ local function choose(p, incident)
 		if incident.going[p.source] then step_down(p, p.source, incident) end
 	else
 		respond(p, incident)
-		local desk = desks[p.source]
-		if desk and desk.asked == incident.id then
-			close(p, desk)
-			askNext(p)
-		end
+		answered(p, incident)
 	end
 end
 
@@ -361,4 +389,55 @@ end)
 LM.events.on("playerUnloaded", function(p, _, source)
 	desks[source], mapped[source], reading[source], unfit[source] = nil, nil, nil, nil
 	withdraw(p, source, true)
+end)
+
+-- What leonidamp_phone asks for somebody with a phone in hand: call("leonidamp_incidents","phoneAsk",source,citizenid,what,args,ticket).
+-- True: it is being done, and the event leonidamp:phone:answer(ticket,{value} or {why,words}) follows: an export may not wait. The same functions as the menus use.
+local asks={}
+local MOST = 30 -- calls in one answer, the newest
+function asks.calls(p)
+	if not p.job or p.job.onDuty ~= true or not listens(p) then return { duty = false, list = {} } end
+	local list, all, at = {}, sorted(), p:position()
+	for i = #all, 1, -1 do
+		local incident = all[i]
+		if #list >= MOST then break end
+		if not live(incident.id) or not hears(p, incident) then continue end
+		local names = {}
+		for _, one in incident.going do table.insert(names, one.fullname) end
+		table.sort(names)
+		table.insert(list, { id = incident.id, title = incident.title, text = incident.text, place = incident.place, kind = incident.kind, from = incident.from,
+			going = names, mine = incident.going[p.source] ~= nil, since = math.floor(now() - incident.raised), left = math.ceil(incident.till - now()),
+			away = at and math.floor(LM.sdk.distance(at, incident)) or nil, x = incident.x, y = incident.y, z = incident.z })
+	end
+	return { duty = true, list = list }
+end
+-- args {id, act = "go" | "stop" | "route"}
+function asks.act(p, args)
+	local incident = type(args.id) == "number" and incidents[args.id] or nil
+	if args.act == "stop" then
+		if incident and incident.going[p.source] then step_down(p, p.source, incident) end
+		return true
+	end
+	local why = kept_from(p, incident)
+	if why then return nil, why, say(why) end
+	if args.act == "route" then
+		drive(p, incident)
+	elseif args.act == "go" then
+		respond(p, incident)
+		answered(p, incident)
+	else
+		return nil, "invalid"
+	end
+	return true
+end
+provide("phoneAsk",function(source,citizenid,what,args,ticket)
+	local p=LM.players.getPlayer(source)
+	local fn=type(what)=="string" and asks[what]
+	if not p or p.citizenid~=citizenid or not fn or type(args)~="table" or type(ticket)~="string" then return nil end
+	LM.events.thread(function()
+		local ok,value,why,words=pcall(fn,p,args)
+		if not ok then print("error: phoneAsk "..what..": "..tostring(value)) value,why,words=nil,"other",nil end
+		emit("leonidamp:phone:answer",ticket,{value=value,why=why,words=words})
+	end)
+	return true
 end)

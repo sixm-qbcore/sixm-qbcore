@@ -21,6 +21,8 @@ Config = {
 	worldLimit = 400, -- plants and stations on the whole server
 	gap = 2.2,
 	blocked = {}, -- where nothing can be put down: { { x = 0, y = 0, z = 0, radius = 50 } }
+	-- Inside the homes of leonidamp_residence. false: nowhere, as somebody else lives there later. true: whoever may enter.
+	homes = false,
 
 	-- Whether others may harvest a ripe plant or empty a finished station. The owner is told.
 	openHarvest = true,

@@ -252,6 +252,13 @@ LM.lifecycle.listen("other_resource_started", function(name)
 	end
 end)
 
+-- A key to this one car that its owner gave for longer, kept by leonidamp_residence. leonidamp_keys knows of it only once
+-- somebody has sat in the car.
+local function given(p, v): boolean
+	local ok, has = pcall(call, "leonidamp_residence", "carKey", p.citizenid, v.id, v.citizenid)
+	return ok and has == true
+end
+
 -- Whether they may open vehicle `object`. `v`: its papers, or false.
 local function allowed(p, object_: number, v): boolean
 	if Config.staff ~= "" and p:can(Config.staff) then
@@ -267,7 +274,7 @@ local function allowed(p, object_: number, v): boolean
 	end
 	if v then
 		-- A key goes with an owner: after a sale the old one's keys, and their own, are nothing.
-		return v.citizenid == p.citizenid or (Config.keyHolders and has == true and owner == v.citizenid)
+		return v.citizenid == p.citizenid or (Config.keyHolders and ((has == true and owner == v.citizenid) or given(p, v)))
 	end
 	-- Only leonidamp_keys can tell a service vehicle from one that is nobody's, once leonidamp_jobs has told it.
 	if has ~= nil then
@@ -443,12 +450,21 @@ LM.lifecycle.every(EVERY, look)
 LM.network.listen("leonidamp:inv:close", function(source)
 	views[source] = nil
 end)
+-- What stands on a player's screen now. A bag or a home's storage in place of the trunk: no longer ours to shut there.
+local onScreen = {} -- player number -> stash id
+LM.lifecycle.listen("leonidamp:stashOpened", function(source, id)
+	onScreen[source] = id or false
+	local view = views[source]
+	if view and view.stash ~= id then
+		views[source] = nil
+	end
+end)
 LM.events.on("playerUnloaded", function(_, _, source)
-	views[source], opening[source] = nil, nil
+	views[source], opening[source], onScreen[source] = nil, nil, nil
 end)
 
--- Waits. Returns what to tell them when it can't be.
-local function open(p, kind: string): string?
+-- Waits. Returns what to tell them when it can't be. `wanted`: the vehicle they mean, not the nearest one.
+local function open(p, kind: string, wanted: number?): string?
 	local source = p.source
 	if not able(p) then
 		return "unable"
@@ -456,7 +472,10 @@ local function open(p, kind: string): string?
 		return "failed"
 	end
 	local id, why
-	if kind == "rear" then
+	if kind == "rear" and wanted then
+		id, why = wanted, at_rear(source, object(wanted), Config.reach)
+		id = if why then nil else id
+	elseif kind == "rear" then
 		id, why = rear_here(source)
 	else
 		id, why = in_cabin(source)
@@ -501,7 +520,7 @@ local function open(p, kind: string): string?
 		l.busy = (l.busy or 0) + 1
 		name, label = `carstorage:{kind}:loose:{loose[id].token}`, labels[model] or say("plain")
 	end
-	local done, ok, no = pcall(p.openStash, p, name, { label = say(kind, { label = label }), slots = size.slots, maxWeight = size.maxWeight })
+	local done, ok, no = pcall(p.openStash, p, name, { label = say(kind, { label = label }), slots = size.slots, maxWeight = size.maxWeight, kind = if kind == "rear" then "trunk" else "glovebox" })
 	if l then
 		l.busy -= 1
 	end
@@ -511,8 +530,8 @@ local function open(p, kind: string): string?
 		return "failed"
 	end
 	-- Without an answer it may still open, so it is watched all the same.
-	local view = { player = p, object = id, kind = kind, papers = v }
-	if LM.player(source) == p then
+	local view = { player = p, object = id, kind = kind, papers = v, stash = name }
+	if LM.player(source) == p and (onScreen[source] == nil or onScreen[source] == name) then
 		views[source] = view
 		review(source, view) -- everything may have changed while the core opened it
 		settle_boots()
@@ -520,7 +539,7 @@ local function open(p, kind: string): string?
 	return nil
 end
 
-local function ask(p, kind: string): boolean
+local function ask(p, kind: string, wanted: number?): boolean
 	local source = p.source
 	if not source or opening[source] then
 		return false
@@ -531,7 +550,7 @@ local function ask(p, kind: string): boolean
 	end
 	opening[source] = p
 	LM.events.thread(function()
-		local ok, why = pcall(open, p, kind)
+		local ok, why = pcall(open, p, kind, wanted)
 		if opening[source] == p then
 			opening[source] = nil
 		end
@@ -601,6 +620,15 @@ end)
 -- How it is asked for
 ---------------------------------------------------------------------------
 
+-- For the core's inventory: which of the two could be asked for from where they are. Asking is what opens it, and says why not.
+provide("near", function(source)
+	local p = type(source) == "number" and LM.player(source)
+	if not p or not able(p) then
+		return {}
+	end
+	return { rear = rear_here(source) ~= nil, cabin = in_cabin(source) ~= nil }
+end)
+
 for _, kind in { "rear", "cabin" } do
 	local help = if kind == "rear" then "helpRear" else "helpCabin"
 	LM.events.registerCommand(Config.commands[kind], {
@@ -612,8 +640,9 @@ for _, kind in { "rear", "cabin" } do
 		ask(ctx.player, kind)
 	end)
 	-- For a menu: true when the player's request was taken on. They are told themselves when it is refused.
-	provide(if kind == "rear" then "openRear" else "openCabin", function(source)
+	-- `object`, for the rear: that vehicle, not the nearest one.
+	provide(if kind == "rear" then "openRear" else "openCabin", function(source, object)
 		local p = type(source) == "number" and LM.player(source)
-		return p ~= nil and p ~= false and ask(p, kind)
+		return p ~= nil and p ~= false and ask(p, kind, if type(object) == "number" then object else nil)
 	end)
 end

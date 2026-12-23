@@ -14,9 +14,18 @@ local word=LM.messages(function() return Config.text[LM.locale(Config.locale)] e
 local function notice(p,key,style,values,ms)
     LM.ui.notify(p,word(key,values),style,ms)
 end
-local function canWrite(p)
+-- Tells the player, or with `quiet` keeps the words for the phone, which says them itself.
+local function teller(p,quiet)
+    local t={}
+    function t.say(key,style,values)
+        t.key,t.words=key,word(key,values)
+        if not quiet then notice(p,key,style,values) end
+    end
+    return t
+end
+local function canWrite(p,t)
     if not p.metadata.isDead and not p.metadata.cuffed then return true end
-    notice(p,"unable","error")
+    if t then t.say("unable","error") else notice(p,"unable","error") end
     return false
 end
 local function contains(ranges,n)
@@ -26,8 +35,8 @@ local function contains(ranges,n)
     end
     return false
 end
-local function normalize(p,raw)
-    local function reject() notice(p,"tooLong","error",{max=Config.length}) end
+local function normalize(t,raw)
+    local function reject() t.say("tooLong","error",{max=Config.length}) end
     if #raw>4*Config.length or not utf8.len(raw) then reject() return nil end
     local buffer,consecutive={},0
     for _,cp in utf8.codes(raw) do
@@ -37,14 +46,14 @@ local function normalize(p,raw)
         if cp~=32 or buffer[#buffer]~=" " then table.insert(buffer,BRACKETS[cp] or utf8.char(cp)) end
     end
     local result=LM.lib.trim(table.concat(buffer))
-    if #result==0 then notice(p,"empty","error") return nil end
+    if #result==0 then t.say("empty","error") return nil end
     if utf8.len(result)>Config.length then reject() return nil end
     return result
 end
 
 -- Reserve a publication slot while the account service settles payment.
 local slots,available={},0
-local function request(p,key)
+local function request(teller_,key)
     local t=now()
     local start=t-60*Config.minutes
     local count,oldest=0,t
@@ -54,10 +63,10 @@ local function request(p,key)
         elseif slot.key==key then count+=1 oldest=math.min(oldest,slot.time) end
     end
     if count>=Config.most then
-        notice(p,"tooMany","warning",{count=Config.most,minutes=Config.minutes,left=math.ceil((oldest-start)/60)})
+        teller_.say("tooMany","warning",{count=Config.most,minutes=Config.minutes,left=math.ceil((oldest-start)/60)})
         return nil
     end
-    if available>t then notice(p,"gap","warning",{seconds=math.ceil(available-t)}) return nil end
+    if available>t then teller_.say("gap","warning",{seconds=math.ceil(available-t)}) return nil end
     local ticket={key=key,time=t,previous=available}
     table.insert(slots,ticket)
     available=t+Config.gap
@@ -85,28 +94,31 @@ local function pay(p,company,amount)
 end
 
 local feed,serial={},0
-local function post(p,raw,companyRule)
+-- True, or nil, why and the words. open: whoever reads it in a phone may call its writer.
+local function post(p,raw,companyRule,quiet,open)
     local user=player(p.source)
-    if not user or not canWrite(p) then return end
-    local message=normalize(p,raw)
-    if not message then return end
+    local t=teller(p,quiet)
+    if not user or not canWrite(p,t) then return nil,t.key,t.words end
+    local message=normalize(t,raw)
+    if not message then return nil,t.key,t.words end
     local company=companyRule and p.job.name
     local author=if company then p.job.label else p.fullname
     local cost=if company then companyRule.price or 0 else Config.price
-    local ticket=request(p,if company then "job:"..company else "player:"..user.key)
-    if not ticket then return end
+    local ticket=request(t,if company then "job:"..company else "player:"..user.key)
+    if not ticket then return nil,t.key,t.words end
     local fields={company=author,price=LM.currency(cost)}
     if cost>0 then
         local refund,errorCode=pay(p,company,cost)
         if not refund then
             cancel(ticket)
             local reason=if company then "companyPoor" else "noMoney"
-            return notice(p,if errorCode=="not_enough_money" then reason else "failed","error",fields)
+            t.say(if errorCode=="not_enough_money" then reason else "failed","error",fields)
+            return nil,if errorCode=="timeout" then errorCode else t.key,t.words
         end
         if not p.source or LM.player(p.source)~=p then cancel(ticket) refund() return end
     end
     serial+=1
-    local ad={id=serial,owner=p.citizenid,author=author,body=message,time=now()}
+    local ad={id=serial,owner=p.citizenid,author=author,body=message,time=now(),company=company~=false and company or nil,open=open}
     table.insert(feed,1,ad)
     feed[math.clamp(Config.keep,0,60)+1]=nil
     LM.network.send(-1,"chat:add",{
@@ -118,31 +130,41 @@ local function post(p,raw,companyRule)
         print("[ad "..serial.."] #"..p.source.." "..p.fullname..suffix..": "..message)
     end
     local key=if company then "sentCompany" else "sent"
-    notice(p,if cost>0 then key.."Paid" else key,"success",fields)
+    t.say(if cost>0 then key.."Paid" else key,"success",fields)
+    emit("leonidamp:ads:changed")
+    return true
 end
-local function advertise(ctx,args)
-    local job=ctx.player.job
+-- Whether they may speak for their company: the rule, and what is wrong.
+local function speaks(p)
+    local job=p.job
     local rule=Config.companies[job.name]
     local problem
     if not rule then problem="noCompany"
     elseif job.grade.level<rule.grade then problem="lowGrade"
     elseif Config.onDuty and not job.onDuty then problem="offDuty" end
-    if problem then return notice(ctx.player,problem,"error",{company=job.label}) end
+    return rule,problem
+end
+local function advertise(ctx,args)
+    local rule,problem=speaks(ctx.player)
+    if problem then return notice(ctx.player,problem,"error",{company=ctx.player.job.label}) end
     post(ctx.player,args.text,rule)
 end
 local function editable(p,ad)
     return ad.owner==p.citizenid or LM.roles.can(p,Config.permission)
         or (Config.group~=nil and LM.roles.isAtLeast(p,Config.group))
 end
-local function remove(p,ad)
-    if not editable(p,ad) then return notice(p,"notAllowed","error") end
+local function remove(p,ad,quiet)
+    local t=teller(p,quiet)
+    if not editable(p,ad) then t.say("notAllowed","error") return nil,t.key,t.words end
     local index=table.find(feed,ad)
-    if not index then return notice(p,"already","warning") end
+    if not index then t.say("already","warning") return nil,t.key,t.words end
     table.remove(feed,index)
-    notice(p,"removed","success",{name=ad.author})
+    emit("leonidamp:ads:changed")
+    t.say("removed","success",{name=ad.author})
     local owner=LM.players.getPlayerByCitizenId(ad.owner)
     if owner and ad.owner~=p.citizenid then notice(owner,"youRemoved","warning",nil,8000) end
     if Config.log then print("[ad "..ad.id.."] taken down by "..p.fullname.." ("..p.name..")") end
+    return true
 end
 local function age(ad)
     local minutes=math.floor((now()-ad.time)/60)
@@ -207,4 +229,46 @@ LM.lifecycle.listen("leonidamp:phone:post",function(id,citizen)
         local confirmed=LM.ui.confirm(p,"Phone / Publish for "..LM.currency(Config.price),input.text)
         if confirmed and valid() then post(p,input.text) end
     end)
+end)
+
+-- What leonidamp_phone asks for somebody with a phone in hand: call("leonidamp_ads","phoneAsk",source,citizenid,what,args,ticket).
+-- True: it is being done, and the event leonidamp:phone:answer(ticket,{value} or {why,words}) follows: an export may not wait. The same functions as the menus use.
+local asks={}
+function asks.list(p)
+    local list={}
+    for i,ad in feed do
+        list[i]={id=ad.id,author=ad.author,company=ad.company,body=ad.body,age=math.floor(now()-ad.time),mine=ad.owner==p.citizenid,
+            may=editable(p,ad),here=contact(ad)~=nil,owner=ad.open and ad.owner or nil}
+    end
+    local rule,problem=speaks(p)
+    return {list=list,price=Config.price,length=Config.length,most=Config.most,minutes=Config.minutes,
+        company=rule and not problem and {label=p.job.label,price=rule.price or 0} or nil}
+end
+-- args {text, company?, open?, expected}
+function asks.post(p,args)
+    if type(args.text)~="string" then return nil,"invalid" end
+    local rule,problem
+    if args.company==true then
+        rule,problem=speaks(p)
+        if problem then return nil,problem,word(problem,{company=p.job.label}) end
+    end
+    if args.expected~=(if rule then rule.price or 0 else Config.price) then return nil,"changed" end
+    return post(p,args.text,rule,true,args.open==true)
+end
+function asks.remove(p,args)
+    for _,ad in feed do
+        if ad.id==args.id then return remove(p,ad,true) end
+    end
+    return nil,"already",word("already")
+end
+provide("phoneAsk",function(source,citizenid,what,args,ticket)
+ local p=LM.players.getPlayer(source)
+ local fn=type(what)=="string" and asks[what]
+ if not p or p.citizenid~=citizenid or not fn or type(args)~="table" or type(ticket)~="string" then return nil end
+ LM.events.thread(function()
+  local ok,value,why,words=pcall(fn,p,args)
+  if not ok then print("error: phoneAsk "..what..": "..tostring(value)) value,why,words=nil,"other",nil end
+  emit("leonidamp:phone:answer",ticket,{value=value,why=why,words=words})
+ end)
+ return true
 end)

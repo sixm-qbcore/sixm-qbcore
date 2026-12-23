@@ -1,4 +1,66 @@
-description = "LeonidaMP phone: messages, contacts, location sharing and wallet"
-version = "1.0.0"
+description = "LeonidaOS, the phone: calls, messages, bank, homes, cars, jobs and the apps of the city"
+version = "2.0.0"
 dependencies = ["leonidamp_core", "leonidamp_lib", "leonidamp_bridge"]
-server_scripts = ["leonidamp.luau", "lm_compat.luau", "server.luau"]
+server_scripts = [
+    "leonidamp.luau",
+    "lm_compat.luau",
+    "config.luau",
+    "defaults.luau",
+    "server/core.luau",
+    "server/estate.luau",
+    "server/apps/account.luau",
+    "server/calls.luau",
+    "server/apps/talk.luau",
+    "server/apps/media.luau",
+    "server/apps/city.luau",
+    "server/apps/estate.luau",
+    "server/apps/tools.luau",
+    "server/apps/trades.luau",
+]
+client_scripts = [
+    "leonidamp.luau",
+    "lm_compat.luau",
+    "config.luau",
+    "defaults.luau",
+    "client/controller.luau",
+    "client/core.luau",
+    "client/inhand.luau",
+    "client/lens.luau",
+]
+ui_page = "ui/index.html"
+files = [
+    "ui/apps/account.css",
+    "ui/apps/account.js",
+    "ui/apps/city.css",
+    "ui/apps/city.js",
+    "ui/apps/estate.css",
+    "ui/apps/estate.js",
+    "ui/apps/games.css",
+    "ui/apps/games.js",
+    "ui/apps/media.css",
+    "ui/apps/media.js",
+    "ui/apps/talk.css",
+    "ui/apps/talk.js",
+    "ui/apps/tools.css",
+    "ui/apps/tools.js",
+    "ui/apps/trades.css",
+    "ui/apps/trades.js",
+    "ui/fonts/barlow-OFL.txt",
+    "ui/fonts/barlow-condensed-OFL.txt",
+    "ui/fonts/barlow-condensed-latin-700-italic.woff2",
+    "ui/fonts/barlow-condensed-latin-800-italic.woff2",
+    "ui/fonts/barlow-latin-400-normal.woff2",
+    "ui/fonts/barlow-latin-600-normal.woff2",
+    "ui/index.html",
+    "ui/os/boot.js",
+    "ui/os/core.js",
+    "ui/os/input.js",
+    "ui/os/kit.js",
+    "ui/os/os.css",
+    "ui/shell/art.js",
+    "ui/shell/icons.js",
+    "ui/shell/island.js",
+    "ui/shell/settings.js",
+    "ui/shell/shell.css",
+    "ui/shell/shell.js",
+]

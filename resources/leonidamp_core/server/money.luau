@@ -14,7 +14,8 @@ end
 local function journal(holder: string, account: string, delta: number, balance: number, reason: string, source: string)
 	Core.db.append(
 		"INSERT INTO leonidamp_transactions(id, holder, account, delta, balance, reason, source, at) VALUES(?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
-		{ Core.uniqueId(), holder, account, delta, balance, reason, source, os.time() }
+		{ Core.uniqueId(), holder, account, delta, balance, reason, source, os.time() },
+		{ holder }
 	)
 end
 Money.journal = journal
@@ -143,21 +144,37 @@ function Money.move(c, from, to, amount, reason, source: string)
 	return true
 end
 
-function Money.history(holder: string, account: any, limit: any)
+-- Waits. An answer proves that everything done for `holder` before is on the disk; other resources build on that.
+-- So whoever has a change that isn't saved, or that was given up, gets nil and "database": nobody can say.
+-- `barrier`: the same for everybody's changes, not only theirs.
+function Money.history(holder: string, account: any, limit: any, barrier: boolean?)
+	local who = if barrier then nil else holder
+	local function sure(rows, why)
+		if Core.db.forgot(who) then
+			return nil, "database"
+		end
+		return rows, why
+	end
 	local most = LeonidaMP.int(limit or 20, 1, 200) or 20
 	if account ~= nil and not ACCOUNTS[account] then
 		return nil, "unknown_account"
 	end
-	if account then
-		return Core.db.all(
-			`SELECT account, delta, balance, reason, at FROM leonidamp_transactions WHERE holder = ? AND account = ? ORDER BY at DESC, {Core.db.row} DESC LIMIT ?`,
-			{ holder, account, most }
-		)
+	if Core.db.forgot(who) then
+		return nil, "database"
 	end
-	return Core.db.all(
+	local about = if barrier then nil else { holder }
+	if account then
+		return sure(Core.db.all(
+			`SELECT account, delta, balance, reason, at FROM leonidamp_transactions WHERE holder = ? AND account = ? ORDER BY at DESC, {Core.db.row} DESC LIMIT ?`,
+			{ holder, account, most },
+			about
+		))
+	end
+	return sure(Core.db.all(
 		`SELECT account, delta, balance, reason, at FROM leonidamp_transactions WHERE holder = ? ORDER BY at DESC, {Core.db.row} DESC LIMIT ?`,
-		{ holder, most }
-	)
+		{ holder, most },
+		about
+	))
 end
 
 -- Old journal lines go, once at start and once a day: a slice at a time, since the
@@ -170,7 +187,7 @@ function Money.prune()
 	pruning = true
 	LeonidaMP.thread(function()
 		local before = os.time() - Config.money.keepDays * 86400
-		while Core.db.scalar("SELECT count(*) FROM (SELECT 1 FROM leonidamp_transactions WHERE at < ? LIMIT 1) AS old", { before }) == 1 do
+		while Core.db.scalar("SELECT count(*) FROM (SELECT 1 FROM leonidamp_transactions WHERE at < ? LIMIT 1) AS old", { before }, {}) == 1 do
 			Core.db.append(`DELETE FROM leonidamp_transactions WHERE {Core.db.row} IN (SELECT {Core.db.row} FROM leonidamp_transactions WHERE at < ? LIMIT 5000)`, { before })
 			LeonidaMP.wait(500)
 		end

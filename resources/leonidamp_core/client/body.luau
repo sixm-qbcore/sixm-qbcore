@@ -1191,7 +1191,8 @@ net.on("leonidamp:body:heal", function()
 	end
 end)
 
-net.on("leonidamp:body:hurt", function(percent)
+-- floor: percent of their full health it never takes them below, if any.
+net.on("leonidamp:body:hurt", function(percent, floor)
 	if not has_health or Body.down or not LeonidaMP.player or type(percent) ~= "number" or percent ~= percent then return end
 	local current, maximum
 	if type(health.read) == "function" then
@@ -1201,7 +1202,9 @@ net.on("leonidamp:body:hurt", function(percent)
 		current, maximum = GetEntityHealth(ped), GetPedMaxHealth(ped)
 	end
 	if not current or current <= 0 or not maximum or maximum <= 0 then return end
-	health.set(math.max(0, math.floor(current - maximum * math.clamp(percent, 1, 100) / 100)))
+	local least = if type(floor) == "number" and floor > 0 then math.ceil(maximum * math.min(floor, 100) / 100) else 0
+	if least > 0 and current <= least then return end
+	health.set(math.max(least, math.floor(current - maximum * math.clamp(percent, 1, 100) / 100)))
 end)
 
 net.on("leonidamp:body:kill", function()

@@ -1,0 +1,34 @@
+description = "LeonidaMP body care: wounds by body part, bleeding and treatment"
+version = "1.0.0"
+dependencies = ["leonidamp_core", "leonidamp_lib", "leonidamp_bridge"]
+server_scripts = ["leonidamp.luau", "lm_compat.luau", "config.luau", "rules.luau", "body.luau", "hits.luau", "care.luau", "sheet.luau"]
+client_scripts = ["leonidamp.luau", "lm_compat.luau", "client.luau"]
+ui_page = "ui/index.html"
+files = [
+    "ui/index.html",
+    "ui/css/theme.css",
+    "ui/css/components.css",
+    "ui/css/motion.css",
+    "ui/js/motion.js",
+    "ui/bodycare.css",
+    "ui/bodycare.js",
+    "ui/body/places.js",
+    "ui/body/head.webp",
+    "ui/body/head_shape.webp",
+    "ui/body/chest.webp",
+    "ui/body/chest_shape.webp",
+    "ui/body/left_arm.webp",
+    "ui/body/left_arm_shape.webp",
+    "ui/body/right_arm.webp",
+    "ui/body/right_arm_shape.webp",
+    "ui/body/left_leg.webp",
+    "ui/body/left_leg_shape.webp",
+    "ui/body/right_leg.webp",
+    "ui/body/right_leg_shape.webp",
+    "ui/fonts/barlow-OFL.txt",
+    "ui/fonts/barlow-condensed-OFL.txt",
+    "ui/fonts/barlow-condensed-latin-700-italic.woff2",
+    "ui/fonts/barlow-condensed-latin-800-italic.woff2",
+    "ui/fonts/barlow-latin-400-normal.woff2",
+    "ui/fonts/barlow-latin-600-normal.woff2",
+]

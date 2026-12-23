@@ -208,6 +208,19 @@ local function incomplete(key, place, stage)
 	end
 end
 
+-- A place that staff put into a home of leonidamp_residence, or a home made around it: no heist where somebody lives.
+local function in_home(key, place, spots): boolean
+	local id = nil
+	for _, at in { place, table.unpack(spots) } do
+		local ok, home = pcall(call, "leonidamp_residence", "homeOn", { x = at.x, y = at.y, z = at.z })
+		if ok and type(home) == "number" then id = home break end
+	end
+	if not id then return false end
+	if not warned["home:" .. key] then print(`no heist at "{place.label}": it or one of its spots is in home {id} of leonidamp_residence`) end
+	warned["home:" .. key] = true
+	return true
+end
+
 -- Waits. `place` as the core gives it, `field` how its spots name it, `kind` one of Config.scores.
 local function start(p, place, field, kind)
 	local function no(key, values) p:notify(say(key, values), "error") end
@@ -236,6 +249,7 @@ local function start(p, place, field, kind)
 	local rest = resting(key, def.rest)
 	if rest > 0 then return no("cooldown", { minutes = math.ceil(rest / 60) }) end
 	local spots = Rules.spots(def, place, field, points)
+	if in_home(key, place, spots) then return no("notHere") end
 	local missing = Rules.missing(def, spots)
 	if missing then
 		incomplete(key, place, missing)

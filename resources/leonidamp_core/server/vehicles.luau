@@ -46,7 +46,7 @@ local function save(v)
 		end
 		return "UPDATE leonidamp_vehicles SET citizenid = ?, label = ?, garage = ?, state = ?, fee = ?, note = ?, looks = ?, odometer = ? WHERE id = ?",
 			{ v.citizenid, v.label, v.garage, v.state, v.fee, Core.db.maybe(v.note), Core.db.maybe(v.looks), v.odometer, v.id }
-	end)
+	end, { v.citizenid, "plate:" .. v.plate })
 end
 
 -- Waits. At start nothing is out: cars don't outlive the server.
@@ -60,7 +60,7 @@ function Vehicles.load(): boolean
 	Core.db.append("UPDATE leonidamp_vehicles SET state = ?, fee = ? WHERE state = 'out'", {
 		state,
 		state == "impound" and Config.vehicles.impoundFee or 0,
-	})
+	}, { "*" })
 	return true
 end
 
@@ -82,7 +82,7 @@ local function find(id: any)
 	end
 	local v = alive[n]
 	if not v then
-		local row, why = Core.db.one(`SELECT {COLUMNS} FROM leonidamp_vehicles WHERE id = ?`, { n })
+		local row, why = Core.db.one(`SELECT {COLUMNS} FROM leonidamp_vehicles WHERE id = ?`, { n }, { "vehicle:" .. n })
 		if not row then
 			return nil, why or "not_found"
 		end
@@ -106,7 +106,7 @@ function Vehicles.byPlate(plate: any)
 	if type(plate) ~= "string" or #plate > 20 then
 		return nil, "not_found"
 	end
-	local row, why = Core.db.one(`SELECT {COLUMNS} FROM leonidamp_vehicles WHERE plate = ?`, { plate:upper() })
+	local row, why = Core.db.one(`SELECT {COLUMNS} FROM leonidamp_vehicles WHERE plate = ?`, { plate:upper() }, { "plate:" .. plate:upper() })
 	if not row then
 		return nil, why or "not_found"
 	end
@@ -118,7 +118,7 @@ function Vehicles.byPlate(plate: any)
 end
 
 function Vehicles.list(citizenid: string)
-	local rows, why = Core.db.all(`SELECT {COLUMNS} FROM leonidamp_vehicles WHERE citizenid = ? ORDER BY label, id LIMIT 200`, { citizenid })
+	local rows, why = Core.db.all(`SELECT {COLUMNS} FROM leonidamp_vehicles WHERE citizenid = ? ORDER BY label, id LIMIT 200`, { citizenid }, { citizenid })
 	if not rows then
 		return nil, why
 	end
@@ -200,7 +200,7 @@ local function free_plate(wanted: string?)
 		local plate = wanted or Core.randomPlate()
 		if not taking[plate] then
 			taking[plate] = true
-			local found, why = Core.db.scalar("SELECT count(*) FROM leonidamp_vehicles WHERE plate = ?", { plate })
+			local found, why = Core.db.scalar("SELECT count(*) FROM leonidamp_vehicles WHERE plate = ?", { plate }, { "plate:" .. plate })
 			if found == 0 then
 				return plate
 			end
@@ -252,7 +252,8 @@ function Vehicles.create(c, model: any, options: any, price: number?, account: a
 		end
 		Core.db.append(
 			"INSERT INTO leonidamp_vehicles(id, plate, citizenid, model, label, garage, state, fee, created_at) VALUES(?, ?, ?, ?, ?, ?, 'stored', 0, ?) ON CONFLICT DO NOTHING",
-			{ v.id, v.plate, v.citizenid, v.model, v.label, v.garage, os.time() }
+			{ v.id, v.plate, v.citizenid, v.model, v.label, v.garage, os.time() },
+			{ v.citizenid, "vehicle:" .. v.id, "plate:" .. v.plate }
 		)
 		return true
 	end)
@@ -578,6 +579,7 @@ function Vehicles.impound(id, fee, note)
 	end
 	v.note = Core.cleanText(note, 1, 100)
 	bring_in(v, "impound", LeonidaMP.int(fee or Config.vehicles.impoundFee, 0, Config.money.max) or Config.vehicles.impoundFee)
+	emit("leonidamp:vehicleImpounded", v.citizenid, public(v)) -- their phone tells them
 	return public(v)
 end
 
@@ -591,6 +593,21 @@ function Vehicles.release(id, garage)
 	end
 	v.garage, v.note = Core.cleanText(garage, 1, 40) or v.garage, nil
 	bring_in(v, "stored", 0)
+	return public(v)
+end
+
+-- One that is put away stands in another garage from now on. `owner`: whose it has to be still.
+function Vehicles.move(id, garage, owner)
+	local v, why = find(id)
+	if not v then
+		return nil, why
+	end
+	local name = Core.cleanText(garage, 1, 40)
+	if v.state ~= "stored" or v.citizenid ~= owner or not name then
+		return nil, "vehicle_changed"
+	end
+	v.garage = name
+	save(v)
 	return public(v)
 end
 

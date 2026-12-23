@@ -27,6 +27,9 @@ local function sync(p)
   pins[i]=pin
  end
  LM.network.send(p.source,"leonidamp_delivery:stops",pins)
+ -- The round beside the camera of their phone (leonidamp_phone).
+ local all=route and #route.stops or 0
+ pcall(call,"leonidamp_phone","island",p.source,"delivery",if all>0 and #pins>0 then {icon="box",title=msg("depot"),text=(route.first or pins[1]).label,right=(all-#pins).."/"..all,progress=(all-#pins)/all} else nil)
 end
 local function attach(p,r)
  routes[p.citizenid]={route=r,arrival={},paused={}}

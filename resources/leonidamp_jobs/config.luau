@@ -242,6 +242,9 @@ Config.text = {
 		beingHelped = "{name} is taking care of you.",
 		rescued = "{name} is back on their feet.",
 		treated = "{name} feels better.",
+		wounds = "Wounds: {list}.",
+		bleeds = "{part} (bleeding)",
+		parts = { head = "head", chest = "chest", left_arm = "left arm", right_arm = "right arm", left_leg = "left leg", right_leg = "right leg" },
 
 		-- Into a vehicle, and out of it
 		noVehicle = "No vehicle here.",
@@ -402,6 +405,9 @@ Config.text = {
 		beingHelped = "{name} s'occupe de vous.",
 		rescued = "{name} est de nouveau debout.",
 		treated = "{name} va mieux.",
+		wounds = "Blessures : {list}.",
+		bleeds = "{part} (saigne)",
+		parts = { head = "tête", chest = "torse", left_arm = "bras gauche", right_arm = "bras droit", left_leg = "jambe gauche", right_leg = "jambe droite" },
 
 		noVehicle = "Pas de véhicule ici.",
 		vehicleFar = "{name} est trop loin du véhicule.",

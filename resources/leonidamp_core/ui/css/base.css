@@ -44,6 +44,7 @@ html:not([data-input=keys]) .on-keys,html:not([data-input=pad]) .on-pad{display:
 .cap .on-pad{padding:0}
 html:not([data-input=mouse]) .cap:has(kbd)+.icon{display:none}
 html[data-input=pad] .cap:not(:has(.on-pad))+.icon{display:block}
+:root .script.script.script{font-family:"Nirmala UI","Noto Sans Bengali","Noto Sans Arabic","Segoe UI",system-ui,sans-serif;font-style:normal;line-height:1.35;letter-spacing:0;text-transform:none}
 .hint{display:inline-flex;align-items:center;gap:.5rem}
 html[data-input=mouse] :is(.hint,.cap){display:none}
 .buttons{display:flex;gap:.625rem}

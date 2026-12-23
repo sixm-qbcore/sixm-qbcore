@@ -16,7 +16,9 @@ Nobody becomes staff by installing it. Make yourself an admin of the server firs
 
 `leonidamp_core`, `leonidamp_lib`, `leonidamp_bridge`. Its other half in the core is `leonidamp_core/server/staff_panel.luau`.
 
-Optional: `leonidamp_backpacks`, `leonidamp_heists` and `leonidamp_jobs` each add a button on a player while they run.
+Optional: `leonidamp_backpacks`, `leonidamp_heists` and `leonidamp_jobs` each add a button on a player while they run. So do
+`leonidamp_bodycare` (**Look at their wounds**, for who may revive) and `leonidamp_residence` (**Their homes**, for who sees characters
+here and has `admin.homes` in the core: it opens the page of a home, where staff edit it, go there, read what happened and empty it).
 
 ## Configuration
 

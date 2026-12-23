@@ -12,7 +12,7 @@ Start it after the core, the library, the bridge and `leonidamp_keys`.
 
 ## Dependencies
 
-`leonidamp_core`, `leonidamp_lib`, `leonidamp_bridge`. With `leonidamp_keys`, whoever has a key of the owner's opens it too, and a service vehicle only opens with its shared key.
+`leonidamp_core`, `leonidamp_lib`, `leonidamp_bridge`. With `leonidamp_keys`, whoever has a key of the owner's opens it too, and a service vehicle only opens with its shared key. A key to one car given through `leonidamp_residence` opens it as well.
 
 Who opens what:
 

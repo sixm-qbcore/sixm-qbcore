@@ -74,8 +74,15 @@ provide("hasPermission", function(source, permission)
 	return p ~= nil and p ~= false and p:can(permission)
 end)
 
-provide("getPlaces", function(type_)
-	return Core.places.list(type_)
+-- `about` true: each with `kind`, what its type says: {prompt, icon, radius, hidden, mapOnly, resource}. Nil for a type
+-- that nobody registers now.
+provide("getPlaces", function(type_, about)
+	local list = Core.places.list(type_)
+	for _, place in if about == true then list else {} do
+		local t = Core.places.types[place.type]
+		place.kind = t and { prompt = t.prompt, icon = t.icon, radius = t.radius, hidden = t.hidden, mapOnly = t.mapOnly, resource = t.resource }
+	end
+	return list
 end)
 
 -- For a script that tries colours and parts on an owned vehicle: see Vehicles.holdLooks.

@@ -1,4 +1,5 @@
-// The player's own screen: where each piece of the inventory and of the HUD stands, how large it is, and how it
+// The inventory takes the whole screen since it is Phantom Inventory's page: it has no pieces of its own here any more.
+// The player's own screen: where each piece of the HUD stands, how large it is, and how it
 // looks, and which blips are on their map. `UI.custom` puts their choices on the page; the edit mode (/ui, /blips, or
 // the gear of the pockets) changes them.
 // Nothing here is trusted by the server: it keeps a cleaned copy (server/ui.luau) and gives it back to the same player.
@@ -10,9 +11,6 @@
   // `at`: what it is on the page. A place is {x, y, s}: 0 to 1 of the free room, so 1 is the right or the lower edge
   // on any screen, and its size.
   const PIECES = {
-    pockets: { scene: 'inventory', at: '#inventory .tray[data-side="player"]' },
-    container: { scene: 'inventory', at: '#inventory .tray[data-side="other"]' },
-    card: { scene: 'inventory', at: '#inventory .details' },
     status: { scene: 'hud', at: '#status', modes: true, part: true },
     money: { scene: 'hud', at: '#lines', modes: true, part: true },
     drive: { scene: 'hud', at: '#drive', hide: true, part: true },
@@ -126,8 +124,8 @@
 
   const root = document.getElementById('edit');
   let editing = false;
-  let scene = 'inventory';
-  let chosen = 'pockets';
+  let scene = 'hud';
+  let chosen = 'status';
   let before = null; // what it was when they began
   let frames = {};
   let panel = null;
@@ -149,7 +147,7 @@
     carried = false;
     root.style.removeProperty('--panel-x');
     root.style.removeProperty('--panel-y');
-    open(to === 'hud' || (to === 'map' && groups.length) ? to : 'inventory');
+    open(to === 'map' && groups.length ? to : 'hud');
     layer.show();
     aside();
     cancelAnimationFrame(loop);
@@ -160,7 +158,7 @@
     scene = next;
     UI.editing = scene;
     document.documentElement.dataset.edit = scene;
-    UI.inventoryPreview(scene === 'inventory');
+    UI.inventoryPreview(false);
     UI.samples(scene === 'hud');
     UI.redrawHud?.();
     UI.redrawDrive?.();
@@ -513,7 +511,7 @@
     panel = h('div', { class: 'sheet panel', role: 'group', 'aria-label': t('edit_title'), 'data-scene': scene },
       head,
       h('div', { class: 'parts' },
-        h('div', { class: 'segments tabs', role: 'radiogroup' }, tab('inventory'), tab('hud'), groups.length ? tab('map') : null),
+        h('div', { class: 'segments tabs', role: 'radiogroup' }, tab('hud'), groups.length ? tab('map') : null),
         scene === 'map' ? groups.map(blipGroup) : null,
         scene === 'inventory' ? h('div', { class: 'layouts', role: 'radiogroup', 'aria-label': t('edit_layout') }, LAYOUTS.map(layoutTile)) : null,
         own ? h('div', { class: 'which' }, h('h2', {}, named(chosen)), other(all, -1), other(all, 1)) : null,

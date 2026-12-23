@@ -1,0 +1,94 @@
+@font-face {font-family:"Barlow";font-weight:400;font-style:normal;font-display:swap;src:url("../fonts/barlow-latin-400-normal.woff2") format("woff2")}
+@font-face {font-family:"Barlow";font-weight:600;font-style:normal;font-display:swap;src:url("../fonts/barlow-latin-600-normal.woff2") format("woff2")}
+@font-face {font-family:"Barlow Condensed";font-weight:700;font-style:italic;font-display:swap;src:url("../fonts/barlow-condensed-latin-700-italic.woff2") format("woff2")}
+@font-face {font-family:"Barlow Condensed";font-weight:800;font-style:italic;font-display:swap;src:url("../fonts/barlow-condensed-latin-800-italic.woff2") format("woff2")}
+:root, [data-theme="dark"] {
+  --bg: #0b0b0c;        /* root panel */
+  --ink: #101012;       /* inputs, wells */
+  --surface: #141416;   /* cards */
+  --raised: #1c1c1f;    /* hover */
+  --line: rgb(255 255 255 / .08);
+  --line-strong: rgb(255 255 255 / .18);
+  --fg: #f2f2f2;
+  --muted: #a6a6ab;
+  --dim: #8a8a91;
+  --accent: #e3173e;
+  --accent-hover: #f2224c;
+  --accent-glow: rgb(227 23 62 / .35);
+  --ok: #3ddc97;
+  --warn: #f5b301;
+  --plate-bg: #f2f2f2; --plate-fg: #0b0b0c;
+  --overlay: rgb(11 11 12 / .92);
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  --bg: #f4f4f2;
+  --ink: #ebebe8;
+  --surface: #ffffff;
+  --raised: #f0f0ee;
+  --line: rgb(11 11 12 / .10);
+  --line-strong: rgb(11 11 12 / .22);
+  --fg: #0b0b0c;
+  --muted: #55555b;
+  --dim: #6b6b72;
+  --accent: #d0102f;    /* slightly darker red keeps AA contrast on white */
+  --accent-hover: #b80d29;
+  --accent-glow: rgb(208 16 47 / .22);
+  --ok: #12a26a;
+  --warn: #b57f00;
+  --plate-bg: #0b0b0c; --plate-fg: #f4f4f2;
+  --overlay: rgb(244 244 242 / .94);
+  color-scheme: light;
+}
+:root {
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-sans: "Barlow", "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, Consolas, monospace;
+
+  /* Motion tokens: the only timings and curves a UI may use */
+  --dur-1: 120ms;   /* press, hover, toggles */
+  --dur-2: 200ms;   /* item enter, tab switch, selection move */
+  --dur-3: 320ms;   /* panel enter, plate reveal */
+  --dur-exit: 140ms;/* every exit: always shorter than its enter */
+  --stagger: 28ms;  /* delay step between list items (cap at 10 items) */
+  --ease-out: cubic-bezier(.16, 1, .3, 1);    /* default: enters, moves */
+  --ease-in: cubic-bezier(.4, 0, 1, 1);       /* exits only */
+  --ease-snap: cubic-bezier(.2, .9, .1, 1);   /* selection bar, sliders */
+  --rise: 12px;     /* enter travel distance */
+}
+
+/* theme = "auto": the player's own system setting. */
+@media (prefers-color-scheme: light) {
+  :root[data-theme="auto"] {
+  --bg: #f4f4f2;
+  --ink: #ebebe8;
+  --surface: #ffffff;
+  --raised: #f0f0ee;
+  --line: rgb(11 11 12 / .10);
+  --line-strong: rgb(11 11 12 / .22);
+  --fg: #0b0b0c;
+  --muted: #55555b;
+  --dim: #6b6b72;
+  --accent: #d0102f;    /* slightly darker red keeps AA contrast on white */
+  --accent-hover: #b80d29;
+  --accent-glow: rgb(208 16 47 / .22);
+  --ok: #12a26a;
+  --warn: #b57f00;
+  --plate-bg: #0b0b0c; --plate-fg: #f4f4f2;
+  --overlay: rgb(244 244 242 / .94);
+  color-scheme: light;
+  }
+}
+
+/* Ours, beside the guide's tokens: the pages use them. */
+:root {
+  --white: #fff;
+  --delay: 60ms;
+  --sheen: 1.4s;
+  --warning: 900ms;
+  --side: 1;
+  --edge: inset -4px 0 0 var(--accent);
+  --start: inset 3px 0 0 var(--accent);
+  --scrim: rgb(11 11 12 / .55);
+}
+:root:dir(rtl) { --side: -1; --edge: inset 4px 0 0 var(--accent); --start: inset -3px 0 0 var(--accent); }

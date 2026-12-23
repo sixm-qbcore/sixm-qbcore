@@ -116,6 +116,7 @@ local function fetch(citizenid: string)
 	local row, why = Core.db.one(
 		[[SELECT c.*, u.staff, u.name FROM leonidamp_characters c JOIN leonidamp_users u ON u.id = c.user_id
 			WHERE c.citizenid = ? AND c.deleted_at IS NULL]],
+		{ citizenid },
 		{ citizenid }
 	)
 	if not row then
@@ -123,7 +124,7 @@ local function fetch(citizenid: string)
 	end
 	local c = from_row(Core.db.plain(row))
 	local accounts
-	accounts, why = Core.db.all("SELECT account, balance FROM leonidamp_accounts WHERE citizenid = ?", { citizenid })
+	accounts, why = Core.db.all("SELECT account, balance FROM leonidamp_accounts WHERE citizenid = ?", { citizenid }, { citizenid })
 	if not accounts then
 		return nil, why
 	end
@@ -211,7 +212,8 @@ end
 function Characters.nameTaken(first: string, last: string)
 	local n, why = Core.db.scalar(
 		"SELECT count(*) FROM leonidamp_characters WHERE deleted_at IS NULL AND lower(firstname) = lower(?) AND lower(lastname) = lower(?)",
-		{ first, last }
+		{ first, last },
+		{ "names" }
 	)
 	return n ~= nil and n > 0, why
 end
@@ -223,7 +225,7 @@ function Characters.create(user, name: string, who)
 	local citizenid
 	for _ = 1, 5 do
 		local code = Core.randomCode(8)
-		local taken, why = Core.db.scalar("SELECT count(*) FROM leonidamp_characters WHERE citizenid = ?", { code })
+		local taken, why = Core.db.scalar("SELECT count(*) FROM leonidamp_characters WHERE citizenid = ?", { code }, { code })
 		if why then
 			return nil, why
 		end
@@ -233,7 +235,7 @@ function Characters.create(user, name: string, who)
 		end
 	end
 	-- Deleted ones count: else the starting money could be had again and again.
-	local before, why = Core.db.scalar("SELECT count(*) FROM leonidamp_characters WHERE user_id = ?", { user.id })
+	local before, why = Core.db.scalar("SELECT count(*) FROM leonidamp_characters WHERE user_id = ?", { user.id }, { "user:" .. user.id })
 	if not citizenid or why then
 		return nil, why or "database"
 	end
@@ -284,7 +286,8 @@ function Characters.create(user, name: string, who)
 				row.gang_grade,
 				row.metadata,
 				os.time(),
-			}
+			},
+			{ citizenid, "user:" .. user.id, "names" }
 		)
 		if before >= Config.characters.slots then
 			return
@@ -415,7 +418,7 @@ function Characters.setGroup(c, group: any)
 	end
 	Core.db.touch("group:" .. c.userId, function()
 		return "UPDATE leonidamp_users SET staff = ? WHERE id = ?", { group, c.userId }
-	end)
+	end, { "user:" .. c.userId })
 	Core.sessionsApi.staffChanged(c.userId, group)
 	for _, other in loaded do
 		if other.userId == c.userId then
@@ -492,7 +495,8 @@ function Characters.members(job: any)
 	local rows, why = Core.db.all(
 		[[SELECT citizenid, firstname, lastname, job_grade FROM leonidamp_characters
 			WHERE job = ? AND deleted_at IS NULL ORDER BY job_grade DESC, lastname LIMIT 500]],
-		{ job }
+		{ job },
+		{} -- a list to look at; whoever is here is taken from memory below
 	)
 	if not rows then
 		return nil, why

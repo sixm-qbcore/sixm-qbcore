@@ -145,8 +145,16 @@ function Drops.look(at: number?)
 	Drops.tell()
 end
 
--- Part or all of a slot of their pockets, to the ground where they stand.
-function Drops.put(source: number, c, slot: any, count: any)
+-- The pile somebody can reach from where they stand, for the ground side of their screen.
+function Drops.near(source: number)
+	local p = player(source)
+	local pile = p and p.pos and type(p.car) ~= "table" and nearest(p.pos, p.zone, REACH)
+	return pile or nil, pile and { at = { x = pile.x, y = pile.y, z = pile.z }, zone = pile.zone, reach = REACH + 1 } or nil
+end
+
+-- Part or all of a slot of their pockets, or of the bag they wear (`from`), to the ground where they stand.
+function Drops.put(source: number, c, slot: any, count: any, from)
+	from = from or c.inventory
 	local p = player(source)
 	if not Drops.enabled() then
 		return nil -- their screen doesn't offer it
@@ -159,9 +167,10 @@ function Drops.put(source: number, c, slot: any, count: any)
 	end
 	local pile = nearest(p.pos, p.zone, JOIN)
 	if pile then
-		local ok, why = Core.inventory.give(c.inventory, slot, pile.inv, count)
+		local ok, why = Core.inventory.give(from, slot, pile.inv, count)
 		if ok then
 			pile.at = now()
+			Core.inventory.tend(source)
 		end
 		return ok, why
 	end
@@ -185,13 +194,14 @@ function Drops.put(source: number, c, slot: any, count: any)
 		end
 	end)
 	pile.inv = inv
-	local ok, why = Core.inventory.give(c.inventory, slot, inv, count)
+	local ok, why = Core.inventory.give(from, slot, inv, count)
 	if not ok then
 		Core.inventory.gone(inv)
 		return nil, why
 	end
 	piles[id] = pile
 	tell_soon()
+	Core.inventory.tend(source)
 	return true
 end
 

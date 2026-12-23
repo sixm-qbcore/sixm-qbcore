@@ -87,7 +87,11 @@ local function report(value)
 end
 if type(provide) == "function" then
 	provide("vitals", function(values)
-		if type(values) == "table" then report(tonumber(values.health)) end
+		if type(values) ~= "table" then return end
+		report(tonumber(values.health))
+		if type(values.bleeding) == "boolean" and LeonidaMP.player then
+			Page.hud({ bleeding = values.bleeding })
+		end
 	end)
 end
 
@@ -105,7 +109,7 @@ LeonidaMP.on("playerUnloaded", function()
 	speakingUntil, reported = 0, nil
 	-- Invalidate the patch cache so even identical balances are sent on the next load.
 	Page.hud({
-		characterLoaded = false, visible = false, health = false, stamina = false, vision = false, speaking = false, peek = false,
+		characterLoaded = false, visible = false, health = false, bleeding = false, stamina = false, vision = false, speaking = false, peek = false,
 		cash = false, bank = false, dirty = false, society = false,
 	})
 end)

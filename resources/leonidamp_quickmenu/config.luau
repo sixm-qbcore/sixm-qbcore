@@ -14,7 +14,8 @@ Config = {
 	-- The same menus on what a player looks at: they hold the game's target key (Left Alt), look at a person or a
 	-- vehicle, and pick the menu there. It opens the menu, nothing more: a line still picks whom it is about by itself.
 	-- For each, "actions", "job" or false; distance: metres, 0.5 to 10. false instead of the table: none. Needs LeonidaMP
-	-- after build 196 on the server and in the player's game; elsewhere the keys and commands are the only way.
+	-- after build 196 on the server and in the player's game; elsewhere the keys and commands are the only way. While
+	-- leonidamp_spotlight runs, they are lines in its list instead of the game's own.
 	-- look = { player = "job", vehicle = "actions", distance = 2.5 },
 	look = false,
 
@@ -55,6 +56,7 @@ Config.text = {
 		jail = "Send to jail", jailMinutes = "How long?", jailReason = "What for?", minutes = "{n} minutes",
 		checkrear = "Check a rear storage", checkcabin = "Check a cabin storage", incidents = "Incident board",
 		workshop = "Workshops", company = "My company", emotes = "Emotes", work = "My round",
+		home = "My home", warrant = "Warrant for this home", homerescue = "Rescue in this home",
 		untie = "Untie somebody", struggle = "Struggle free", jailtime = "My time in jail",
 		rescue = "Revive", treat = "Treat", fares = "Fares", bill = "Write a bill",
 	},
@@ -79,6 +81,7 @@ Config.text = {
 		jail = "Envoyer en prison", jailMinutes = "Combien de temps ?", jailReason = "Pour quel motif ?", minutes = "{n} minutes",
 		checkrear = "Contrôler un rangement arrière", checkcabin = "Contrôler un rangement avant", incidents = "Tableau des incidents",
 		workshop = "Ateliers", company = "Mon entreprise", emotes = "Emotes", work = "Ma tournée",
+		home = "Mon logement", warrant = "Mandat pour ce logement", homerescue = "Secours dans ce logement",
 		untie = "Détacher quelqu'un", struggle = "Se débattre", jailtime = "Mon temps de prison",
 		rescue = "Réanimer", treat = "Soigner", fares = "Courses", bill = "Rédiger une facture",
 	},

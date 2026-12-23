@@ -61,6 +61,7 @@ local Defaults = {
 		layout = "stacked",
 		walk = true,
 		stillView = true,
+		quickKeys = { "1", "2", "3", "4", "5" },
 		drop = { enabled = true, minutes = 15, perPlayer = 8 },
 	},
 	needs = {

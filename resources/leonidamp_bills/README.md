@@ -7,6 +7,8 @@ pay or to cancel. Needs `leonidamp_core`.
 one), and `menu = false` takes the line to write one out of `leonidamp_quickmenu` and the phone. The bills in the phone open
 with any phone `leonidamp_phone` knows.
 
+While `leonidamp_spotlight` runs, those who may write bills find **Write a bill** on the person they look at.
+
 Who may write them and up to how much is in `config.luau`, with every text. `restart leonidamp_bills` after a change.
 ## Changes since 0.4.2
 

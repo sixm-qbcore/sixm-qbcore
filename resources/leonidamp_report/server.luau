@@ -1,4 +1,11 @@
 -- Ticket IDs never recycle during a session. A menu stores an ID, not a live player.
+-- Words that came later: a config.luau from an earlier version lacks them.
+for language,words in {en={inHome="Was in home #{home}"},fr={inHome="Était dans le logement #{home}"}} do
+    for key,value in words do
+        local own=Config.text[language]
+        if own and own[key]==nil then own[key]=value end
+    end
+end
 local say=LM.messages(function() return Config.text[LM.locale(Config.locale)] end,Config.text.en)
 local tickets,sequence,expiry={}, {}, {}
 local serial=0
@@ -61,10 +68,13 @@ local function submit(ctx,args)
     end
     serial+=1
     local t={id=serial,account=key,citizen=p.citizenid,name=p.fullname,body=line,created=time}
+    -- The number /homes of leonidamp_residence has for it: someone locked in is let out there.
+    local ok,home=pcall(call,"leonidamp_residence","homeAt",p.source)
+    if ok and type(home)=="number" then t.home=home end
     tickets[serial]=t
     table.insert(sequence,serial)
     expiry[key]=time+Config.pause
-    log(t,"#"..p.source.." "..t.name..": "..line)
+    log(t,"#"..p.source.." "..t.name..(if t.home then " in home #"..t.home else "")..": "..line)
     local alert=say("new",{source=p.source,id=t.id,name=t.name,text=line})
     local online=false
     for _,peer in LM.players.getPlayers() do
@@ -119,6 +129,8 @@ local function reply(t,p,title)
     if not to then return notify(p,"gone","error") end
     assign(t,p)
     broadcastTo(to,say("answered",{id=t.id,text=line,staff=signature(p)}))
+    -- Kept in their phone (leonidamp_phone) as well: the line in the chat is gone soon.
+    pcall(call,"leonidamp_phone","notify",to.citizenid,{app="os",title="#"..t.id.."  "..signature(p),text=line,quiet=true})
     notify(p,"answerSent","success",{name=t.name})
     log(t,p.name.." answers: "..line)
 end
@@ -135,6 +147,7 @@ local function detail(t,p)
             {icon="person",label=t.name,right=if to then "#"..to.source else say("away"),description=t.body,disabled=true},
             {icon="clock",label=status,right=elapsed(t),disabled=true}
         }
+        if t.home then table.insert(rows,{icon="home",label=say("inHome",{home=t.home}),disabled=true}) end
         for _,pair in {{"goTo","pin"},{"bring","move"},{"answer","send"},{"close","check"}} do
             local key=pair[1]
             if movement[key] and not LM.roles.can(p,movement[key]) then continue end
@@ -182,4 +195,12 @@ LM.events.registerCommand("reports",{playersOnly=true,permission=Config.permissi
     help=function()return say("helpReports")end},inbox)
 LM.events.on("playerLoaded",function(p)
     if #sequence>0 and permitted(p) then broadcastTo(p,say("waiting",{count=#sequence}),"warning") end
+end)
+-- Another resource writes a report for a player, as they would with /report (the phone: about a chirp). True when it is on the list.
+provide("file",function(src,text)
+    local p=type(src)=="number" and LM.player(src)
+    if not p or type(text)~="string" or not utf8.len(text) then return false end
+    local at,before=utf8.offset(text,Config.length+1),serial
+    submit({player=p},{text=if at then text:sub(1,at-1) else text})
+    return serial>before
 end)

@@ -210,23 +210,48 @@ for menu, help in { actions = "helpActions", job = "helpJob" } do
 	end
 end
 
--- On the game's own list for a person or a vehicle (Config.look). The platform checks that they stand by it; what they
--- may do is asked by the menu, as ever.
+-- On what they look at, a person or a vehicle (Config.look): a line of leonidamp_spotlight while that runs, which has the
+-- key then, else on the game's own list. Never on both. Who stands where is checked there; what they may do is asked by
+-- the menu, as ever.
+local function works(p): boolean
+	return p ~= nil and p.job.name ~= "unemployed"
+end
+-- Whether leonidamp_spotlight took them.
+local function in_focus(): boolean
+	local took = type(Config.look) == "table"
+	for kind, menu in if took then { player = Config.look.player, vehicle = Config.look.vehicle } else {} do
+		if menu == "actions" or menu == "job" then
+			local ok, why = call("leonidamp_spotlight", "add", {
+				id = "look_" .. kind, kind = kind, distance = tonumber(Config.look.distance), title = word(menu),
+				options = { { id = "open", label = word(menu), icon = if menu == "job" then "work" else "star",
+					when = if menu == "job" then function(source) return works(LM.player(source)) end else nil } },
+				handler = function(source) ask(LM.player(source), menu) end,
+			})
+			took = took and ok == true
+			if not ok and not (type(why) == "string" and why:find("is not running", 1, true)) then
+				print(`look in config.luau: {why}`)
+			end
+		end
+	end
+	return took
+end
+local focused = false
 local looks = {} -- action -> menu
 local function at_work()
 	local list = {}
 	for _, p in LM.players.getPlayers() do
-		if p.job.name ~= "unemployed" then
+		if works(p) then
 			table.insert(list, p.source)
 		end
 	end
 	table.sort(list)
 	return list
 end
+local again = function() end
 if type(Config.look) == "table" and type(target) == "table" and type(target.add) == "function" then
 	local shown = ""
 	local function add()
-		if next(looks) then
+		if focused or next(looks) then
 			return -- the core started again: they are still there
 		end
 		local seers = at_work()
@@ -242,6 +267,14 @@ if type(Config.look) == "table" and type(target) == "table" and type(target.add)
 					print(`look in config.luau: {if called then why else id}`)
 				end
 			end
+		end
+	end
+	again = function()
+		if focused then
+			for id in looks do target.remove(id) end
+			table.clear(looks)
+		elseif LM.ready() then
+			add()
 		end
 	end
 	LM.events.on("ready", add)
@@ -260,6 +293,22 @@ if type(Config.look) == "table" and type(target) == "table" and type(target.add)
 	LM.lifecycle.listen("target_selected", function(source, id)
 		if looks[id] then
 			ask(LM.player(source), looks[id])
+		end
+	end)
+end
+
+-- It asks for its lines when it starts; when it stops they are the game's list's again.
+if type(Config.look) == "table" then
+	local function settle()
+		focused = in_focus()
+		again()
+	end
+	LM.lifecycle.listen("resource_started", settle)
+	LM.lifecycle.listen("leonidamp:spotlight:ready", settle)
+	LM.lifecycle.listen("other_resource_stopping", function(name)
+		if name == "leonidamp_spotlight" and focused then
+			focused = false
+			again()
 		end
 	end)
 end

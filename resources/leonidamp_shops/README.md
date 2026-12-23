@@ -31,6 +31,7 @@ Edit `config.luau` and run `restart leonidamp_shops`.
 | `locale` | `nil` follows the core language. Choose `"en"`, `"fr"` or a language added to `Config.text` to override it |
 | `stock` | What each kind of shop sells, and for how much |
 | `accounts` | `"cash"`, `"bank"` |
+| `materials` | What `leonidamp_craftbench` works with is added to `hardware` when no shop sells it. On when the line is missing, as in a `config.luau` from before. `false` in the new file, which lists it |
 | `maxCount` | Most of one item per purchase. `max` on an item overrides it |
 | `dealership.share`, `dealership.society` | By default `cardealer` receives 10% of each vehicle sale. Set `share` to 0 to disable payments |
 | `dealership.sale` | Someone on duty for that society can offer a vehicle to the person beside them, at the list price or with one of `margins` on top. The buyer picks how to pay, or refuses. The margin goes to the society. `false` turns it off |

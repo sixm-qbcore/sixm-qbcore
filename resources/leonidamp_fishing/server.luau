@@ -214,3 +214,20 @@ local function place(key,label,icon,radius,handler,need)
 end
 place("fishing","spot","blip_activity_fishing",4,start)
 place("fish_market","market","blip_store_food",2,market,true)
+
+-- For other resources (the phone shows it): what each fish brings now. Only read: nothing here changes a price.
+-- call("leonidamp_fishing","prices") -> {drop,lowest,back,list={{name,label,price,usual,share,wait}}}
+-- share: percent of the usual price. wait: minutes until it is back there, when nobody sells; nil: it is, or never comes back.
+provide("prices",function()
+    local rule,list,seen=Config.market,{},{}
+    for _,species in Config.catches do
+        local key=species.name
+        if not key or not prices[key] or seen[key] then continue end
+        seen[key]=true
+        local sold=volume(key)
+        table.insert(list,{name=key,label=display(key),price=quote(key,1),usual=math.floor(prices[key]+0.001),
+            share=math.floor(math.max(100-rule.drop*sold,rule.lowest)),
+            wait=if sold>0 and rule.back>0 then math.ceil(sold/rule.back) else nil})
+    end
+    return {drop=rule.drop,lowest=rule.lowest,back=rule.back,list=list}
+end)

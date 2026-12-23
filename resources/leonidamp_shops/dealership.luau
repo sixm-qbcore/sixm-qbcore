@@ -51,6 +51,10 @@ local function parked(p)
     end
     return own
 end
+-- Where the new vehicle is: kept in the buyer's phone (leonidamp_phone).
+local function paper(p,label,line)
+    pcall(call,"leonidamp_phone","notify",p.citizenid,{app="cars",title=label,text=line,quiet=true})
+end
 local held={} -- spots a vehicle is on its way to, by name
 -- Waits. Only on a spot put down for it: in front of the buyer is indoors at many dealerships. No free one: the garage.
 local function deliver(p,place,id)
@@ -188,6 +192,7 @@ local function consider(offer)
         end
         local status=if deliver(buyer,place,vehicle.id) then "boughtHere" else "boughtVehicle"
         LM.ui.notify(buyer,text(status,{label=car.label,garage=if home.label~="" then home.label else home.name}),"success",8000)
+        paper(buyer,car.label,text(status,{label=car.label,garage=if home.label~="" then home.label else home.name}))
         tell(p,"offerPaid","success",{name=buyer.fullname,label=car.label,price=LM.currency(price)})
         credit(part(car.price)+price-car.price,car.label)
     end)
@@ -229,6 +234,7 @@ local function purchase(p,place,car)
     local location=home.name
     if home.label~="" and home.label~=home.name then location=home.label.." ("..home.name..")" end
     LM.ui.notify(p,text(status,{label=car.label,garage=location}),"success",8000)
+    paper(p,car.label,text(status,{label=car.label,garage=location}))
     credit(part(car.price),car.label)
 end
 local ids={}

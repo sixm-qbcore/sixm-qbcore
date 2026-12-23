@@ -1,0 +1,23 @@
+description = "LeonidaMP focus: hold a key, look at something, pick what to do with it"
+version = "1.0.0"
+dependencies = ["leonidamp_core", "leonidamp_lib", "leonidamp_bridge"]
+server_scripts = ["leonidamp.luau", "lm_compat.luau", "config.luau", "shared.luau", "server.luau", "builtin.luau"]
+client_scripts = ["leonidamp.luau", "lm_compat.luau", "config.luau", "shared.luau", "client.luau"]
+ui_page = "ui/index.html"
+files = [
+    "ui/css/theme.css",
+    "ui/css/components.css",
+    "ui/css/motion.css",
+    "ui/js/motion.js",
+    "ui/fonts/barlow-OFL.txt",
+    "ui/fonts/barlow-latin-400-normal.woff2",
+    "ui/fonts/barlow-latin-600-normal.woff2",
+    "ui/fonts/barlow-condensed-OFL.txt",
+    "ui/fonts/barlow-condensed-latin-700-italic.woff2",
+    "ui/fonts/barlow-condensed-latin-800-italic.woff2",
+
+    "ui/index.html",
+    "ui/focus.css",
+    "ui/focus.js",
+    "ui/icons.js",
+]

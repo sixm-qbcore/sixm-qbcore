@@ -466,6 +466,16 @@ local function resume(j)
     if j.deferred then return cancel(j,j.deferred.worker,j.deferred.customer) end
     display(j)
 end
+-- The broken parts of a repair that was made and paid.
+local function salvage(j)
+    local rule=Config.scrap
+    if not rule or not LM.sdk.shared.items[rule.item] then return end
+    local n=math.floor(rule.body*(1-(j.body or 1))+rule.door*(j.doors or 0)+0.5)
+    if n<=0 then return end
+    local ok=j.m:addItem(rule.item,n)
+    if ok then j.m:notify(say("scrap",{count=n,item=LM.sdk.shared.items[rule.item].label}),"info")
+    else j.m:notify(say("scrapLeft"),"warning") end
+end
 local function complete(j,q,w,src)
     close(j)
     apply(j.object,build(j))
@@ -477,8 +487,11 @@ local function complete(j,q,w,src)
     end
     local args={price=LM.currency(q.total-refund)}
     j.client:notify(say("paid",args),"success")
+    -- The receipt, in the list of their phone (leonidamp_phone).
+    pcall(call,"leonidamp_phone","notify",j.client.citizenid,{app="cars",title=(j.m.job or {}).label or j.m.fullname,text=say("paid",args),quiet=true})
     if j.client~=j.m then j.m:notify(say("done",args),"success") end
     split(j,q.sum-refund,q.labour)
+    if q.repair>0 and refund==0 then salvage(j) end
 end
 local function work(j,q,w)
     local m,p=j.m,j.client

@@ -1,4 +1,18 @@
 local tr=Jobs.say
+-- leonidamp_bodycare knows what is hurt: said to whoever helps. Reviving and treating end all of it there.
+local function wounds(p,t)
+ local ok,body=pcall(call,"leonidamp_bodycare","wounds",t.source)
+ if not ok or type(body)~="table" then return end
+ local list={}
+ for _,part in {"head","chest","left_arm","right_arm","left_leg","right_leg"} do
+  local wound=body[part]
+  if wound then
+   local name=Jobs.name("parts",part)
+   table.insert(list,wound.bleeding and tr("bleeds",{part=name}) or name)
+  end
+ end
+ if #list>0 then p:notify(tr("wounds",{list=table.concat(list,", ")}),"info")end
+end
 local function treat(p,t,down)
  local rule=down and Config.rescue or Config.treat
  local function selectTool()
@@ -17,6 +31,7 @@ local function treat(p,t,down)
  if not selectTool()then return end
  Jobs.lock(p,t,"care",function()
   if t~=p then t:notify(tr("beingHelped",{name=p.fullname}),"info")end
+  wounds(p,t)
   if not Jobs.progress(p,t,down and "rescuing" or "treating",rule.ms)then return end
   local tool=selectTool()
   if not tool then return end

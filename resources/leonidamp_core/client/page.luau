@@ -558,26 +558,34 @@ if has_page then
 	route("characterDelete", function(d)
 		net.emit("leonidamp:char:delete", d.citizenid)
 	end)
+	-- Out of the bag they wear, not the pockets.
+	-- Never nil: a hole in what is sent would pull the mark forward.
+	local function bag_of(d): any
+		return d.bag == "bag" and "bag" or false
+	end
 	route("inventoryMove", function(d)
 		if not modal.inventory then return end
-		net.emit("leonidamp:inv:move", d.from, d.fromSlot, d.to, d.toSlot, d.count)
+		net.emit("leonidamp:inv:move", d.from, d.fromSlot, d.to, d.toSlot, d.count, d.mark)
 	end)
 	route("inventoryUse", function(d)
 		if not modal.inventory then return end
-		net.emit("leonidamp:inv:use", d.slot)
+		net.emit("leonidamp:inv:use", d.slot, d.mark)
 	end)
 	route("inventoryGive", function(d)
 		if not modal.inventory then return end
-		net.emit("leonidamp:inv:give", d.slot, d.count, d.target)
+		net.emit("leonidamp:inv:give", d.slot, d.count, d.target, bag_of(d), d.mark)
 	end)
 	route("inventoryDestroy", function(d)
 		if not modal.inventory then return end
-		net.emit("leonidamp:inv:destroy", d.slot, d.count)
+		net.emit("leonidamp:inv:destroy", d.slot, d.count, bag_of(d), d.mark)
 	end)
 	route("inventoryDrop", function(d)
 		if not modal.inventory or state.inventory.drop ~= true then return end
 		if type(d.slot) ~= "number" or not LeonidaMP.int(d.slot, 1) then return end
 		if type(d.count) ~= "number" or not LeonidaMP.int(d.count, 1, 1000000) then return end
+		if bag_of(d) or d.mark then
+			return net.emit("leonidamp:inv:drop", d.slot, d.count, bag_of(d), d.mark)
+		end
 		net.emit("leonidamp:inv:drop", d.slot, d.count)
 	end)
 	route("inventoryClose", Page.closeInventory)
@@ -663,6 +671,7 @@ function Page.init()
 		theme = m.theme,
 		hudMode = m.hudMode,
 		inventoryLayout = m.inventoryLayout,
+		quickKeys = m.quickKeys,
 		ui = m.customize ~= false and m.ui or nil,
 		customize = m.customize,
 		hudShift = m.hudShift,
@@ -811,6 +820,7 @@ net.on("leonidamp:client:inventory", function(message)
 			field = false
 		end
 		message.free = walking
+		message.health, message.armour = Page.vitals()
 		Page.show("inventory", message, true)
 	elseif message.open then
 		ui.notify("The inventory needs the interface, which can't open here.", 6000)

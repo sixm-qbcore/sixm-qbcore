@@ -11,13 +11,31 @@ LeonidaMP is an independent GTA VI multiplayer platform. Join a roleplay city, h
 
 | Package | Download | Get started |
 | :--- | :--- | :--- |
-| **[Resources](https://github.com/sixm-qbcore/sixm-qbcore/tree/main/resources)** | [49 RP resources · ZIP](https://github.com/sixm-qbcore/sixm-qbcore/archive/refs/heads/main.zip) | Extract the repository and open the resources folder. |
+| **[Resources](https://github.com/sixm-qbcore/sixm-qbcore/tree/main/resources)** | [53 RP resources · ZIP](https://github.com/sixm-qbcore/sixm-qbcore/archive/refs/heads/main.zip) | Extract the repository and open the resources folder. |
 | **[SixM Client](https://github.com/sixm-qbcore/sixm-qbcore/tree/main/sixm)** | [Windows x64 · EXE](https://sixm.run/en/download) | Install the launcher, select **Play** and press **F8** to join a city. |
 | **[Server Artifacts](https://github.com/sixm-qbcore/sixm-qbcore/tree/main/artifacts)** | [Windows · ZIP](https://sixm.run/en/artifacts) / [Linux · TAR.XZ](https://sixm.run/en/artifacts) | Extract the server package and open the admin panel on port **40180**. |
 
 [Latest client](https://sixm.run/en/download) · [Latest server builds](https://sixm.run/en/artifacts) · [Server key](https://sixm.run/en/keymaster) · [Developer docs](https://sixm.run/en/docs)
 
-[Installation and 49 resources](https://github.com/sixm-qbcore/sixm-qbcore/tree/main/resources) · [Credits and licences](https://github.com/sixm-qbcore/sixm-qbcore/blob/main/LICENSING.md)
+[Installation and 53 resources](https://github.com/sixm-qbcore/sixm-qbcore/tree/main/resources) · [Credits and licences](https://github.com/sixm-qbcore/sixm-qbcore/blob/main/LICENSING.md)
+
+## Build 10002 · LeonidaMP 1.1.0
+
+Buy, rent and furnish a [home](resources/leonidamp_residence), and walk in through its real door. Hold **Left Alt** for [Focus](resources/leonidamp_spotlight): look at a door, a car or a person and pick what to do. [LeonidaOS](resources/leonidamp_phone) is a phone that folds, with messages, calls, mail, wallet, homes, cars, maps, camera and games.
+
+The [inventory](resources/leonidamp_core) is new. [Wounds](resources/leonidamp_bodycare) appear where a hit lands, and [craft benches](resources/leonidamp_craftbench) make and repair everyday things. Changes that a database misses are kept and saved later. Not everything has been confirmed in live play yet, so keep a backup. See [upgrade instructions](resources/#install-on-a-test-server).
+
+### Previews
+
+The real screens in a browser, with made-up people. Videos: [inventory](previews/10002/inventory-demo.mp4) · [Focus](previews/10002/focus-demo.mp4) · [LeonidaOS](previews/10002/leonidaos-demo.mp4)
+
+| [![Inventory](previews/10002/inventory.webp)](previews/10002/inventory.webp)<br>**Inventory** | [![Health](previews/10002/health.webp)](previews/10002/health.webp)<br>**Health** | [![Crafting](previews/10002/crafting.webp)](previews/10002/crafting.webp)<br>**Crafting** |
+| :---: | :---: | :---: |
+| [![Storage](previews/10002/storage.webp)](previews/10002/storage.webp)<br>**Storage** | [![LeonidaOS](previews/10002/phone.webp)](previews/10002/phone.webp)<br>**LeonidaOS** | [![Two apps at once](previews/10002/phone-two-apps.webp)](previews/10002/phone-two-apps.webp)<br>**Two apps at once** |
+| [![Messages](previews/10002/phone-messages.webp)](previews/10002/phone-messages.webp)<br>**Messages** | [![A home for sale](previews/10002/home-for-sale.webp)](previews/10002/home-for-sale.webp)<br>**A home for sale** | [![Your home](previews/10002/home.webp)](previews/10002/home.webp)<br>**Your home** |
+| [![Keys](previews/10002/home-keys.webp)](previews/10002/home-keys.webp)<br>**Keys** | [![Furniture](previews/10002/furniture.webp)](previews/10002/furniture.webp)<br>**Furniture** | [![Placing a sofa](previews/10002/placing.webp)](previews/10002/placing.webp)<br>**Placing a sofa** |
+| [![Cleaner](previews/10002/cleaner.webp)](previews/10002/cleaner.webp)<br>**Cleaner** | [![Focus: a car](previews/10002/focus-vehicle.webp)](previews/10002/focus-vehicle.webp)<br>**Focus: a car** | [![Focus: a person](previews/10002/focus-person.webp)](previews/10002/focus-person.webp)<br>**Focus: a person** |
+| [![Wounds](previews/10002/wounds.webp)](previews/10002/wounds.webp)<br>**Wounds** | [![Craft bench](previews/10002/craft-bench.webp)](previews/10002/craft-bench.webp)<br>**Craft bench** | [![Staff make a home](previews/10002/home-maker.webp)](previews/10002/home-maker.webp)<br>**Staff make a home** |
 
 ## Build 10001 · Ten new resources
 

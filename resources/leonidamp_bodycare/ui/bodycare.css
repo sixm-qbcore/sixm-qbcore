@@ -1,0 +1,109 @@
+/* The body: a chart in the middle, a card for each part beside it, what can be done below. */
+*{margin:0}
+[hidden]{display:none !important}
+html{font-size:max(11.5px, min(1.48148vh, .83333vw))}
+body{height:100vh;overflow:hidden;font:400 1rem/1.25 var(--font-sans);font-variant-numeric:tabular-nums;cursor:default}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:start}
+.icon{width:1.5rem;height:1.5rem;fill:currentColor;flex:none}
+.is-closing{pointer-events:none}
+.eyebrow{font-size:1rem}
+.kbd{min-width:1.75rem;padding:.1875rem .4375rem;font-size:.875rem}
+.panel{position:absolute;top:50%;translate:0 -50%;inset-inline-end:max(4rem, calc((100vw - 240vh) / 2 + 4rem));width:57rem;will-change:transform} /* its own layer: small grey words stay grey, without a screen's coloured subpixels */
+[dir="rtl"] .panel{--side:-1}
+[dir="rtl"] .plate{transform-origin:right !important}
+
+header{position:relative;padding:1.25rem 1.5rem 1.125rem;min-height:6.75rem}
+.plate{font-size:2.25rem;line-height:1;padding:.16em .32em .12em;margin-top:.5rem;max-width:32rem}
+.plate > span{max-width:100%;padding-inline-end:.08em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top}
+#health{position:absolute;inset-inline-end:1.5rem;bottom:1.25rem;width:17rem;display:grid;grid-template-columns:1fr auto;align-items:end;gap:.5rem}
+#health strong{font-size:2rem;line-height:.85}
+#health .bar{grid-column:1 / -1;height:.5rem}
+
+/* The chart. It shows a body, so it never mirrors; the words in it do. */
+#chart{direction:ltr;display:grid;grid-template-columns:1fr 20rem 1fr;height:26.25rem;background:var(--ink);border-block:1px solid var(--line-strong)}
+.side{display:grid;grid-template-rows:repeat(3, 1fr);align-items:center;padding-inline:1.5rem 0}
+.side:last-child{padding-inline:0 1.5rem}
+.part{position:relative;display:grid;grid-template-columns:2.5rem 1fr;align-items:center;gap:0 .75rem;min-height:5rem;padding:.625rem .75rem;background:var(--surface);border:1px solid var(--line-strong);transition:background var(--dur-1), border-color var(--dur-1)}
+[dir="rtl"] .part{direction:rtl}
+.part:hover{background:var(--raised);border-color:var(--fg)}
+.part b{display:block;font-size:1.3125rem;font-weight:700;line-height:1.05}
+.part small{display:block;font-size:.9375rem;color:var(--muted)}
+.sign{display:grid;place-items:center;width:2.5rem;height:2.5rem;background:var(--ink);border:1px solid var(--line-strong);color:var(--muted)}
+.part[data-level="light"] .sign{background:var(--warn);border-color:var(--warn);color:var(--on-warn)}
+.part[data-level="heavy"] .sign{background:var(--accent);border-color:var(--accent);color:var(--white)}
+.part[data-level="light"] small, .part[data-level="heavy"] small{color:var(--fg);font-weight:600}
+.part em{display:none;grid-column:2;align-items:center;gap:.25rem;margin-top:.1875rem;font:italic 700 1rem/1 var(--font-display);text-transform:uppercase;color:var(--bleed)}
+.part[data-bleeding] em{display:flex}
+.part em .icon{width:1rem;height:1rem}
+/* What is chosen: a red edge towards the figure. */
+.edge{position:absolute;top:-1px;bottom:-1px;width:.25rem;background:var(--accent);opacity:0;transform:scaleY(0);transition:transform var(--dur-2) var(--ease-snap), opacity var(--dur-1)}
+.side:first-child .edge{right:-1px}
+.side:last-child .edge{left:-1px}
+.part[data-on]{background:var(--raised);border-color:var(--fg)}
+.part[data-on] .edge{opacity:1;transform:none}
+
+/* The figure: a whole part is only its outline, a light wound has stripes, a heavy one is full with stripes the other way.
+   The pictures are masks; every colour here is one of the kit. */
+:root{--on-warn:#0b0b0c;--bleed:#ff6d87;--rest:var(--dim)}
+[data-theme="light"]{--bleed:var(--accent);--rest:var(--muted)}
+.stage{position:relative;width:20rem;height:26.25rem}
+.stage > svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.grid path{stroke:var(--line);stroke-width:1;opacity:.6}
+.lines path{fill:none;stroke:var(--dim);stroke-width:1;opacity:.55}
+.lines [data-level="light"], .lines [data-level="heavy"]{opacity:1}
+.lines [data-on]{stroke:var(--fg);stroke-width:2;opacity:1}
+.areas path{fill:transparent;cursor:pointer}
+.figure{position:absolute;left:2.125rem;top:.069rem;width:15.742rem;height:26.236rem}
+.limb{position:absolute;inset:0;--tone:var(--rest)}
+.limb i{position:absolute;inset:0;-webkit-mask:var(--rim) center / 100% 100% no-repeat;mask:var(--rim) center / 100% 100% no-repeat}
+.rim{background:var(--tone)}
+.limb .fill{-webkit-mask-image:var(--shape);mask-image:var(--shape);opacity:0}
+.limb[data-level="light"]{--tone:var(--warn)}
+.limb[data-level="light"] .fill{opacity:.85;background:repeating-linear-gradient(135deg, var(--warn) 0 .125rem, transparent .125rem .4375rem)}
+.limb[data-level="heavy"]{--tone:var(--accent)}
+.limb[data-level="heavy"] .fill{opacity:.8;background:repeating-linear-gradient(45deg, var(--scrim) 0 .125rem, transparent .125rem .5rem), var(--accent)}
+.limb[data-on]{filter:drop-shadow(0 0 .1875rem var(--tone))}
+.limb[data-on][data-level="whole"]{--tone:var(--fg)}
+.marks{pointer-events:none}
+.drop{opacity:0}
+.drop[data-on]{opacity:1}
+.drop rect{fill:var(--bg);stroke:var(--fg);stroke-width:1.5}
+.drop path{fill:var(--bleed)}
+.drop[data-on] path{animation:drip 1.6s ease-in-out infinite}
+@keyframes drip{50%{opacity:.4}}
+@media (prefers-reduced-motion:reduce){.drop[data-on] path{animation:none}}
+[data-motion="reduced"] .drop[data-on] path{animation:none}
+[data-paused] .drop path{animation-play-state:paused}
+
+#care{display:grid;grid-template-columns:15rem 1fr;gap:1.25rem;align-items:center;padding:1.125rem 1.5rem}
+#now b{display:block;font-size:1.75rem;line-height:1;text-wrap:balance}
+#now span{display:block;margin-top:.375rem;color:var(--muted)}
+#tools{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+.tool{position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:.75rem;min-height:4.75rem;padding:.625rem .875rem .625rem .75rem;background:var(--fg);color:var(--bg);box-shadow:inset -.25rem 0 0 var(--accent);transition:transform var(--dur-1) var(--ease-out), opacity var(--dur-1)}
+[dir="rtl"] .tool{box-shadow:inset .25rem 0 0 var(--accent)}
+.tool:active{transform:scale(.98)}
+.tool > .icon{width:2.25rem;height:2.25rem}
+.tool b{display:block;font-size:1.25rem;font-weight:700;line-height:1}
+.tool small{display:block;margin-top:.1875rem;font-size:.875rem;line-height:1.15}
+.tool strong{font-size:1.625rem;line-height:1}
+.tool .kbd{position:absolute;top:0;inset-inline-start:0;min-width:1.25rem;padding:.0625rem .25rem;font-size:.75rem;background:var(--bg);color:var(--fg);border-color:var(--bg)}
+.tool[data-off]{background:var(--ink);color:var(--muted);box-shadow:inset 0 0 0 1px var(--line-strong);cursor:default}
+.tool[data-off] .kbd{border-color:transparent;background:none;color:var(--muted)}
+
+#people{display:flex;align-items:center;gap:1rem;padding:.75rem 1.5rem;background:var(--surface);border-top:1px solid var(--line-strong)}
+#people > .eyebrow{flex:none}
+#people > div{display:flex;flex-wrap:wrap;gap:.5rem}
+.chip{padding:.375rem .75rem;background:var(--ink);border-color:var(--line-strong);color:var(--fg);font:600 1rem var(--font-sans);text-transform:none;transition:border-color var(--dur-1)}
+.chip span{max-width:12rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip .icon{width:.875rem;height:.875rem;color:var(--muted)}
+.chip:hover{border-color:var(--fg)}
+#hints{display:flex;gap:1.5rem;padding:.75rem 1.5rem;border-top:1px solid var(--line);color:var(--muted);font-size:.9375rem}
+#hints > span{display:flex;align-items:center;gap:.5rem}
+.kbd, .tool strong, #health strong{direction:ltr}
+
+/* Letters that aren't Latin: upright, in the system's own type, with room for their signs above and below. */
+:root .script.script{font-family:"Nirmala UI","Noto Sans Bengali","Noto Sans Arabic","Segoe UI",system-ui,sans-serif;font-style:normal;line-height:1.35;letter-spacing:0;text-transform:none}
+#now b.script{font-size:1.5rem;line-height:1.35}
+#tools b.script{font-size:1.125rem}
+.plate:has(.script){padding-block:.04em}
+.plate > .script{font-size:.86em;font-weight:700}

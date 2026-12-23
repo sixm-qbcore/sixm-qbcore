@@ -38,11 +38,17 @@ provide("fleet",function(object,owner,job)
     if type(owner)=="string" and type(job)=="string" then fleet[object]={owner=owner,job=job} end
     return true
 end)
+-- A key to one vehicle that its owner gave for longer: leonidamp_residence keeps those, and ends them with a sale.
+local function given(p,entry)
+    if type(call)~="function" then return false end
+    local ok,has=pcall(call,"leonidamp_residence","carKey",p.citizenid,entry.id,entry.owner)
+    return ok and has==true
+end
 local function authorized(p,object)
     local role=p.job
     if role.onDuty==true and role.type and Config.jobs[role.type]==true then return true end
     local entry=registry[object]
-    if entry then return entry.owner==p.citizenid or entry.access[p.citizenid]~=nil end
+    if entry then return entry.owner==p.citizenid or entry.access[p.citizenid]~=nil or given(p,entry) end
     local loan=fleet[object]
     return not loan or loan.owner==p.citizenid or (role.onDuty==true and role.name==loan.job)
 end
@@ -54,7 +60,7 @@ provide("hasKey",function(source,object)
     local p=type(source)=="number" and LM.player(source)
     if not p or type(object)~="number" then return nil end
     local entry=registry[object]
-    if entry then return entry.owner==p.citizenid or entry.access[p.citizenid]~=nil,entry.id,entry.owner end
+    if entry then return entry.owner==p.citizenid or entry.access[p.citizenid]~=nil or given(p,entry),entry.id,entry.owner end
     local loan=fleet[object]
     if not loan then return nil,"unknown" end
     return loan.owner==p.citizenid or (p.job.onDuty==true and p.job.name==loan.job)
@@ -173,6 +179,14 @@ local function manage(p,id)
         if choice=="lend" then share(p,id) else revoke(p,id,choice.back) end
     end
 end
+-- For leonidamp_spotlight: who has the key of shared vehicle `object`, for its owner alone. True when the menu opens.
+provide("manage",function(source,object)
+    local p=type(source)=="number" and LM.player(source)
+    local entry=p and registry[object]
+    if not entry or entry.owner~=p.citizenid or not active(p) then return false end
+    LM.events.thread(manage,p,entry.id)
+    return true
+end)
 LM.events.registerCommand(Config.command,{playersOnly=true,help=function()return word("help")end},function(ctx)
     local p=ctx.player
     if not active(p) then return notice(p,"unable","error") end

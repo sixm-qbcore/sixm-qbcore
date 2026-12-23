@@ -26,7 +26,8 @@ end)
 -- Explicit side-specific exports. No dynamic dispatch or arbitrary resource calls.
 for _, name in {"version", "isReady", "getPlayer", "getLeaveReason", "getPlayerByCitizenId", "getSources",
     "getItemCount", "hasPermission", "getPlaces", "holdLooks", "vehicleModels",
-    "gesture", "vehicleHud", "dropsAgain", "lmstaff", "stowWeapon"} do
+    "gesture", "vehicleHud", "dropsAgain", "lmstaff", "stowWeapon",
+    "inventoryTab", "inventoryTabShow", "inventoryTabRemove"} do
     local key = name
     provide(key, function(...)
         return call("leonidamp_core", key, ...)

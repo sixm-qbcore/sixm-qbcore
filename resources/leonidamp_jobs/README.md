@@ -71,6 +71,7 @@ All of them are optional, and may start or stop at any time.
 - `leonidamp_backpacks`: after a search, the officer is asked whether to open the bag the person wears.
 - `leonidamp_arsenal`: an armoury line with `rounds` also hands out what goes in that weapon.
 - `leonidamp_phone`: any phone takes and sends calls.
+- `leonidamp_bodycare`: whoever treats or revives somebody reads which parts are hurt. Both end all wounds.
 
 ## What handcuffs do, and don't
 

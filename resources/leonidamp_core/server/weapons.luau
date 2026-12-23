@@ -415,7 +415,7 @@ end)
 -- They took something else in the hand, and their game has put it away: not thrown.
 net.on("leonidamp:body:stowed", function(source, id)
 	local s = Core.sessions[source]
-	if not s or not s.character or type(id) ~= "number" then
+	if not s or not s.character or type(id) ~= "number" or id ~= id then
 		return
 	end
 	local t = throws(s)

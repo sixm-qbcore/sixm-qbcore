@@ -97,7 +97,7 @@ const DEFAULT_STRINGS = {
 
 	"inventory_title": "Inventory",
 	"inventory_weight": "{used} of {max}",
-	"inventory_pick": "Pick an item to see what you can do with it.",
+	"inventory_pick": "Pick something to look at it.",
 	"inventory_slot_empty": "Empty slot",
 	"inventory_count": "Amount",
 	"inventory_put_away": "Put away",
@@ -191,6 +191,78 @@ const DEFAULT_STRINGS = {
 	"meta_plate": "Plate",
 	"inventory_close": "Close",
 	"inventory_no_room": "There is no free slot in {label}.",
+	"key_find": "F",
+	"key_half": "H",
+	"key_order": "O",
+	"key_all": "A",
+	"inventory_find": "Find an item",
+	"inventory_sort": "Sort",
+	"inventory_sort_weight": "Weight",
+	"inventory_nearly": "Nearly full",
+	"inventory_full": "Full",
+	"inventory_over": "+{n}",
+	"inventory_condition": "Condition",
+	"inventory_each": "each",
+	"inventory_storage": "Storage",
+	"inventory_wearing": "Wearing",
+	"inventory_near": "Near you",
+	"inventory_no_bag": "No bag on. Wear one to carry more.",
+	"inventory_hotkey": "Hotkey",
+	"inventory_how_many": "How many",
+	"inventory_wear": "Wear",
+	"inventory_bag_menu": "Bag",
+	"near_ground": "Ground",
+	"near_trunk": "Trunk",
+	"near_glovebox": "Glovebox",
+	"near_stash": "Stash",
+	"near_in_car": "You are in a vehicle.",
+	"near_nothing": "Nothing here",
+	"part_health": "Health",
+	"part_bleeding": "Bleeding",
+	"part_bad": "Badly hurt",
+	"part_hurt": "Hurt",
+	"part_bruised": "Bruised",
+	"part_fine": "Fine",
+	"part_tip": "You are bleeding. Stop it before it drains you.",
+	"part_treat": "Put a bandage on",
+	"part_kit": "First aid kit",
+	"part_head": "Head",
+	"part_torso": "Torso",
+	"part_left_arm": "Left arm",
+	"part_right_arm": "Right arm",
+	"part_left_leg": "Left leg",
+	"part_right_leg": "Right leg",
+	"craft_title": "Crafting",
+	"craft_make": "Make",
+	"craft_stop": "Stop",
+	"craft_waits": "Waits for room in your pockets",
+	"craft_nothing": "Nothing to make here.",
+	"foot_drag": "DRAG",
+	"foot_move": "move",
+	"foot_shift": "SHIFT+CLICK",
+	"foot_quick": "quick move",
+	"foot_ctrl": "CTRL+DRAG",
+	"foot_half": "half",
+	"foot_double": "DOUBLE-CLICK",
+	"foot_use": "use",
+	"foot_keys": "1-5",
+	"foot_hotkey": "to a hotkey",
+	"foot_esc": "ESC",
+	"foot_close": "close",
+	"rarity_common": "Common",
+	"rarity_uncommon": "Uncommon",
+	"rarity_rare": "Rare",
+	"rarity_epic": "Epic",
+	"rarity_legendary": "Legendary",
+	"tab_wait": "One moment.",
+	"worn_phone": "Phone",
+	"worn_radio": "Radio",
+	"worn_backpack": "Backpack",
+	"worn_mask": "Mask",
+	"worn_armour": "Armor",
+	"worn_tool": "In hand",
+	"worn_none": "Nothing",
+	"worn_state_worn": "Worn",
 
 	"menu_select": "Select",
 	"menu_back": "Back",
@@ -381,10 +453,15 @@ const UI = (() => {
 			else if (key === 'value') el.value = value;
 			else el.setAttribute(key, value === true ? '' : String(value));
 		}
-		el.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false)
-			.map((c) => (c instanceof Node ? c : String(c))));
+		const inside = children.flat().filter((c) => c !== null && c !== undefined && c !== false);
+		el.append(...inside.map((c) => (c instanceof Node ? c : String(c))));
+		if (inside.some((c) => foreign(c))) el.classList.add('script');
 		return el;
 	}
+	// Our letters are Latin ones, slanted and narrow. Bangla, Arabic, Hebrew, Hindi, Thai, Chinese, Japanese and Korean
+	// stand upright in the system's own type and need their height: class `script` (css/base.css).
+	const FOREIGN = /[\u0590-\u08ff\u0900-\u0eff\u1780-\u17ff\u3040-\u9fff\uac00-\ud7af\ufb1d-\ufdff\ufe70-\ufefc]/;
+	const foreign = (words) => typeof words === 'string' && FOREIGN.test(words);
 
 	// A key cap that follows the input in use: the keyboard's name, or the controller's letter. With the
 	// mouse it is gone, and the icon right after it shows instead.
@@ -531,9 +608,10 @@ const UI = (() => {
 	// Moves the focus to the closest control that lies in that direction, if there is one. What sits straight ahead
 	// wins over what is merely close: sideways distance costs three times as much. Between two that are
 	// equally near, the one that starts on the same line wins, so a form leads to its main button.
-	function step(root, direction) {
-		const all = stops(root);
+	// `only`: whether a control may be the next one.
+	function step(root, direction, only = () => true) {
 		const from = document.activeElement;
+		const all = stops(root).filter((el) => el === from || only(el));
 		if (!all.includes(from)) return focus(all[0]);
 		const vertical = direction === 'up' || direction === 'down';
 		const forward = direction === 'down' || direction === 'right';
@@ -953,6 +1031,14 @@ const UI = (() => {
 		const focus = shown.vision;
 		const known = focus === 'active' || focus === 'ready' || focus === 'off';
 		on('vision', known);
+		// A drop on the health, not its colour alone. It is up as long as they bleed.
+		const bleeds = shown.bleeding === true;
+		if (rows.health.el.hasAttribute('data-bleeding') !== bleeds) {
+			rows.health.el.toggleAttribute('data-bleeding', bleeds);
+			rows.health.drop?.remove();
+			rows.health.drop = bleeds ? h('span', { class: 'bleeds', role: 'img', 'aria-label': t('part_bleeding') }, icon('drop')) : null;
+			if (bleeds) rows.health.el.append(rows.health.drop);
+		}
 		if (known && rows.vision.last !== focus) {
 			rows.vision.last = focus;
 			rows.vision.el.dataset.state = focus;
@@ -961,8 +1047,8 @@ const UI = (() => {
 		all = always('status') || (road && !UI.custom?.show('status'));
 		for (const key of Object.keys(NEEDS)) {
 			const value = Math.max(0, Math.min(100, Math.round(number(shown[key], 100))));
-			const enabled = key !== 'health' || road || look.health === true;
-			on(key, enabled && typeof shown[key] === 'number' && (key === 'stamina' || all || timers[key] || value < (key === 'health' ? 100 : LOW)));
+			const enabled = key !== 'health' || road || look.health === true || shown.bleeding === true;
+			on(key, enabled && typeof shown[key] === 'number' && (key === 'stamina' || all || timers[key] || value < (key === 'health' ? 100 : LOW) || (key === 'health' && shown.bleeding === true)));
 			if (rows[key].last === value) continue;
 			rows[key].last = value;
 			rows[key].el.setAttribute('aria-valuenow', value);
@@ -1311,6 +1397,7 @@ const UI = (() => {
 
 	handlers.init = (message) => {
 		if (message.keys && typeof message.keys === 'object') keys = { ...keys, ...message.keys };
+		if (Array.isArray(message.quickKeys)) keys.quick = message.quickKeys;
 		// It comes again whenever the player moves their HUD: only start over when the words or the look changed.
 		const layout = ['sides', 'belt'].includes(message.inventoryLayout) ? message.inventoryLayout : 'stacked';
 		document.documentElement.dataset.layout = layout;
@@ -1360,7 +1447,7 @@ const UI = (() => {
 	});
 
 	return {
-		t, has, list, number, text, count, money, weight, date, h, cap, picture, hint, post, errorText, handlers, onInit,
+		t, has, foreign, list, number, text, count, money, weight, date, h, cap, picture, hint, post, errorText, handlers, onInit,
 		layer, focus, stops, step, choice, notify, setInput, svg,
 		redrawHud: drawHud, samples,
 		get hudOff() { return hudMode === 'off'; },

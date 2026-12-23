@@ -35,6 +35,11 @@ accounting, character weapon cleanup, restraint and departure checks,
 logout handling and HUD layout changes. The database schema and network
 protocol are unchanged.
 
+Four more were added for homes and focus: bodycare, craftbench, residence
+and spotlight, with names, texts and item ids of their own. The core's
+inventory screen changed with them. What was taken over from others stands
+under Phantom Inventory, Kerosene and Ideas below.
+
 The staff resource carries its own AGPL-3.0-or-later terms. Retain
 leonidamp_staff/LICENSE.txt and NOTICE.txt and provide network users
 with access to the corresponding source for the deployed version.
@@ -68,6 +73,50 @@ Supply a dedicated test key through `SIXM_SERVER_KEY` and allow license
 heartbeats to <https://sixm.run> before running `npm run test:server`.
 This applies even on loopback. The offline suites need no key.
 
+## Phantom Inventory
+
+Phantom Inventory by BlckPhantom (https://github.com/BlackPhantomm/Phantom-Inventory,
+commit `7d209381aebc40be790e89beaee9e62ba4eac4cf`), Copyright (c) 2026 Zach Insco,
+MIT licence. Adapted parts of it are in `leonidamp_core` (the inventory screen and
+its tools), `leonidamp_bodycare` (body parts and wounds) and `leonidamp_craftbench`
+(the shape and check of recipes), pictures included. We changed them for
+LeonidaMP: other data, names and colours, and our core stays the one owner of
+items. Each such file says so at its head, and each of the three resources has the
+licence as `LICENSE-phantom.txt`. Its `xel.luau` was not taken.
+
+## Kerosene
+
+The furniture of `leonidamp_residence` uses names from the object list of
+ACDevkit/Kerosene (https://github.com/ACDevkit/Kerosene, commit
+`b7c889337af42b31fd467815cd65faa8f42b17cd`, `data/objects.txt`),
+Copyright (c) 2026 ACDevkit and the Kerosene contributors, MIT licence:
+`LICENSE-objects.txt` in that resource. No model files are distributed.
+
+## The MIT licence of both
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+
+## Ideas
+
+Feature ideas of homes and focus: HEADKNOCKA Scripts (Gutta), used by permission
+as stated by the project owner; code our own.
+
 ## Data credits
 
 Vehicle and character identifiers come from ACDevkit/Kerosene (MIT).
@@ -79,6 +128,21 @@ database (MIT). The bundled fonts retain their SIL Open Font License files.
 
 For the origins, licensing and model identifiers in the native ground object
 resource, see `leonidamp_ground/LICENSE-ground.txt` in the installed resource tree.
+
+## The phone
+
+Parts of `leonidamp_phone` (LeonidaOS) follow HEADKNOCKA Phone Lite by
+HEADKNOCKA Scripts. The project owner states that they have HEADKNOCKA's
+permission to use it as a base (stated on 23 December 2026). No written copy of
+that permission is part of this source. The files that follow it are
+`client/core.luau`, `ui/os/input.js`, `ui/apps/media.js`,
+`server/apps/media.luau`, and `addApp` in `server/core.luau`.
+
+The phone's icons, app tiles and wallpapers are drawn by code of this project
+(`ui/shell/icons.js`, `ui/shell/art.js`). Its sounds, `stream/phone/*.opus`, are
+synthesised by `packaging/phone-demo/sounds.py`; no recording was used.
+Barlow and Barlow Condensed are under the SIL Open Font License 1.1, whose text
+is beside them in `ui/fonts`.
 
 ## Source offer
 

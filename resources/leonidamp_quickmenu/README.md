@@ -33,6 +33,8 @@ Edit `config.luau`, then run `restart leonidamp_quickmenu`. The file is sent to 
 
 `look = { player = "job", vehicle = "actions", distance = 2.5 }` puts a menu on the game's own list for other people and for shared vehicles: hold the target key (Left Alt, or LB + Y), look at one, pick the menu. It opens the menu and nothing more; a line still finds the person nearest to you by itself. `player`, `vehicle`: `"actions"`, `"job"` or `false`. The menu of a job is offered to those who have one.
 
+While `leonidamp_spotlight` runs, both are lines in its list and the game's own list has none of ours: one key, one list. When it stops, they are back on the game's list by themselves.
+
 It needs LeonidaMP after build 196 on the server and in the player's game. Elsewhere the keys and commands stay the only way; they always work.
 
 ## Commands
@@ -49,6 +51,7 @@ F5 and F6. Nothing in LeonidaMP or the platform uses them by default: F1 is the 
 |---|---|---|
 | F5 | Rear and cabin storage | `leonidamp_carstorage` `openRear`, `openCabin` |
 | F5 | Backpack | `leonidamp_backpacks` `openMenu` |
+| F5 | My home | `/home` of `leonidamp_residence` |
 | F5 | Give cash, bills, taxi | the commands of the core, `leonidamp_bills`, `leonidamp_taxi` |
 | F5 | Emotes, my round, untie, time in jail | the commands of `leonidamp_emotes`, `leonidamp_farm`, `leonidamp_rope`, `leonidamp_jail` |
 | F5 | Struggle free: the only line for somebody tied up | `leonidamp_rope` |
@@ -58,6 +61,8 @@ F5 and F6. Nothing in LeonidaMP or the platform uses them by default: F1 is the 
 | F6 | Workshops | the core's own list, jobs of type `mechanic`, while `leonidamp_mechanic` runs |
 | F6 | My company, for the boss | `/company` of `leonidamp_society` |
 | F6 | Cuff, uncuff, search, fine, lead, put in, take out, licences | `leonidamp_jobs`, jobs of type `law` |
+| F6 | Warrant for this home, from grade 2 | `/home` of `leonidamp_residence`, at its door: the page has the warrant |
+| F6 | Rescue in this home | the same for medics: the page opens the door while somebody is down inside |
 | F6 | Revive, treat | `leonidamp_jobs`, jobs of type `medical` |
 | F6 | Fares, write a bill, start or end a shift | `leonidamp_taxi`, `leonidamp_bills`, `leonidamp_jobs` |
 
@@ -113,7 +118,7 @@ None.
 
 ## Testing
 
-`node packaging/tests/leonidamp_simulation/resources/quickmenu.test.mjs` (menus, rules, hostile games) and `quickmenu_partners.test.mjs` in the same folder (with the real partners), `quickmenu_look.test.mjs` (on a person or a vehicle)
+`node packaging/tests/leonidamp_simulation/resources/quickmenu.test.mjs` (menus, rules, hostile games) and `quickmenu_partners.test.mjs` in the same folder (with the real partners), `quickmenu_look.test.mjs` (on a person or a vehicle); `spotlight.test.mjs` has the move to `leonidamp_spotlight`
 
 ## Performance
 

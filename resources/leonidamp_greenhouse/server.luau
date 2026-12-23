@@ -287,6 +287,12 @@ Act.good = good
 -- Putting down
 ---------------------------------------------------------------------------
 
+local function in_home(p, pos): boolean
+	local ok, id = pcall(call, "leonidamp_residence", "homeOn", pos)
+	if not ok or type(id) ~= "number" then return false end
+	return Config.homes ~= true or call("leonidamp_residence", "mayEnter", p.source, id) ~= true
+end
+
 -- Where in front of them, or nil, why not and values for the text.
 local function spot(p, kind: string)
 	local at = able(p) and where(p.source)
@@ -294,6 +300,7 @@ local function spot(p, kind: string)
 	local h = tonumber(at.heading) or 0
 	local x, y = at.pos.x - math.sin(math.rad(h)) * Config.placeAhead, at.pos.y + math.cos(math.rad(h)) * Config.placeAhead
 	local pos = { x = x, y = y, z = at.pos.z - Config.groundBelow }
+	if in_home(p, pos) then return nil, "inHome" end
 	for _, circle in Config.blocked do
 		if LeonidaMP.distance(circle, pos) <= circle.radius then return nil, "blocked" end
 	end
@@ -607,6 +614,28 @@ local function sweep()
 		clear(function(t) return gone[t.owner] ~= nil and gone[t.owner] == Store.idle[t.owner] and not LM.players.getPlayerByCitizenId(t.owner) end)
 	end
 end
+
+-- Their phone (leonidamp_phone) tells the owner once when something is ready. What was ready before this start isn't told again.
+local told, first = {}, true -- id -> true
+local function news()
+	for id in told do if not things[id] then told[id] = nil end end
+	for id, t in things do
+		local state = t.kind == "plant" and plantNow(t) or nil
+		local ready = if state then state.ripe else finished(t)
+		if not ready then
+			told[id] = nil
+		elseif not told[id] then
+			told[id] = true
+			if first then continue end
+			pcall(call, "leonidamp_phone", "notify", t.owner, {
+				app = "os", title = if state then entry("plants", t.type) else entry("stations", t.type),
+				text = if state then say("ripe", { quality = state.quality }) else say("finished", { count = t.batch.count, item = Text.item(t.batch.item) }),
+			})
+		end
+	end
+	first = false
+end
+LM.lifecycle.every(15000, function() if Store.loaded and LM.ready() then news() end end)
 
 local sweeping = false
 LM.lifecycle.every(math.max(1, Config.sweep) * 1000, function()

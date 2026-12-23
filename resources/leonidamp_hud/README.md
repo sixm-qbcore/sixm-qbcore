@@ -10,7 +10,7 @@ It is part of the LeonidaMP package and starts by itself. By hand: copy the fold
 
 ## Dependencies
 
-`leonidamp_core`, `leonidamp_lib`, `leonidamp_bridge`.
+`leonidamp_core`, `leonidamp_lib`, `leonidamp_bridge`. Optional: `leonidamp_bodycare`. While it runs, the core is told whether the player bleeds (`vitals({bleeding = true})`).
 
 ## Configuration
 
@@ -34,7 +34,7 @@ None. It uses the core's client export `roadHud(active, heading)`.
 
 ## Events
 
-None of its own. It listens to `resource_started` and `resource_stopping` of the platform.
+None of its own. It listens to `resource_started` and `resource_stopping` of the platform, and to what the core tells the player's game about their character.
 
 ## Persistence
 

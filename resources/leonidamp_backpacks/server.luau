@@ -517,6 +517,13 @@ end
 LM.network.listen("leonidamp:inv:close", function(source)
 	views[source] = nil
 end)
+-- Something else stands on that screen by now, a trunk or a home's storage: the bag is no longer ours to shut there.
+LM.lifecycle.listen("leonidamp:stashOpened", function(source, id)
+	local view = views[source]
+	if view and not loads[view] and id ~= "backpacks:" .. view.id then
+		views[source] = nil
+	end
+end)
 
 ---------------------------------------------------------------------------
 -- On the ground
@@ -1016,6 +1023,18 @@ provide("openWorn", function(source, target)
 		end
 	end)
 	return true
+end)
+-- For the core's inventory, which shows the worn bag beneath the pockets: {id (of the stash), label, slots, maxWeight, key and
+-- mark (what the character's data says of it)}. Nil while anything is being done with the bag: the core asks before every
+-- move, and then nothing goes in or out.
+provide("wornBag", function(source)
+	local p = known(source)
+	local on = p and ready and able(p) and worn_in(p.metadata)
+	if not on or held[p.citizenid] or bags[on.id] then
+		return nil
+	end
+	local size = room(on.kind)
+	return { id = "backpacks:" .. on.id, label = name_of(on.kind), slots = size.slots, maxWeight = size.maxWeight, key = META, mark = on.id }
 end)
 -- The kind of bag on somebody's back, or nil.
 provide("wearing", function(source)
