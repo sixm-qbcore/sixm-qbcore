@@ -21,6 +21,10 @@ LeonidaMP is an independent GTA VI multiplayer platform. Join a roleplay city, h
 
 **[Community licence](LICENSING.md)** · No resale of covered LeonidaMP material. Credit is required for reuse. Software keeps its own licences.
 
+## [Launcher 1.1.4](https://sixm.run/en/download)
+
+Complete device authorization after Discord sign-in. Choose **Play**, then **F8 > All Servers** to browse public cities. Custom and local-only directories are preserved.
+
 ## Build 10002 · RP update 1.1.2
 
 [![LeonidaOS Duo with Messages and Wallet](previews/10002/duo-112.jpg)](https://sixm.run/en/phone)
@@ -32,7 +36,7 @@ Open **Settings → Size & position** to resize the phone and icons independentl
 
 [Try LeonidaOS](https://sixm.run/en/phone) · [23 phone previews](previews/10002/phone/) · [Release notes](https://sixm.run/en/releases/10002)
 
-Launcher 1.1.1 includes VODKA 0.9.1. The client DLL and both servers use build 10002.
+Launcher 1.1.4 includes VODKA 0.9.1. Client revision 10003 remains compatible with server build 10002.
 
 Buy, rent and furnish a [home](resources/leonidamp_residence), and walk in through its real door. Hold **Left Alt** for [Focus](resources/leonidamp_spotlight): look at a door, a car or a person and pick what to do. [LeonidaOS](resources/leonidamp_phone) is a phone that folds, with messages, calls, mail, wallet, homes, cars, maps, camera and games.
 

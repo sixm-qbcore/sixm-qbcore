@@ -4,7 +4,7 @@
 
 ## Install on a test server
 
-1. Start a clean **build 10002** server with the LeonidaMP RP recipe. Use RP recipe 0.4.3 with Launcher 1.1.1 and the matching client.
+1. Start a clean **build 10002** server with the LeonidaMP RP recipe. Use RP recipe 0.4.3 with Launcher 1.1.4 and the matching client.
 2. For an existing city, stop the server and back up both server and server-data. Test on a private copy. Replace only the server directory first.
 3. Use the matching RP upgrade package and follow UPGRADE.md with Node.js 22.16 or later. The repository ZIP is a source reference. Copying over existing files can overwrite configuration or leave obsolete files behind.
 4. Review all .new defaults. Keep the template and developer tools disabled in production.
