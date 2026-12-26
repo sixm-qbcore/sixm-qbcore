@@ -126,6 +126,13 @@ if type(noclip)=="table" and type(noclip.set_speeds)=="function" then
     local ok,why=pcall(noclip.set_speeds,FlightSpeeds)
     if not ok then print("noclip.luau: "..tostring(why)) end
 end
+signal("revoked",function()
+    pending={}
+    if visible then dismiss() end
+    if flags.noclip then noclip.set(false) end
+    if flags.godmode then ped.set(nil) end
+    flags.noclip,flags.godmode=false,false
+end)
 signal("open",function(payload)
     if type(payload)~="table" then return end
     payload.tools=flags

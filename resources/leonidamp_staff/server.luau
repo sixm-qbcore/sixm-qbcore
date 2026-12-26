@@ -93,6 +93,10 @@ local function grants(id)
             if not result[perm] and x:can("lmstaff."..perm) then result[perm]=true end
         end
     end
+    if not admin and (result["access.manage"] or result["server.resources"]) and core(id,"manualOnly")~=true then
+        result["access.manage"]=nil
+        result["server.resources"]=nil
+    end
     result["players.spectate"]=admin==true
     return result
 end

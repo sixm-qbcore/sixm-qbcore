@@ -260,7 +260,10 @@ staff("playerinfo", "Everything about a player", { PLAYER }, function(ctx, a)
 end)
 
 staff("setgroup", "Set a player's staff group", { PLAYER, { name = "group", type = "string" } }, function(ctx, a)
-	-- Nobody hands out a group above their own.
+	if not ctx.isConsole and not is_admin(ctx.source) and (Core.sessions[ctx.source] or {}).discordRank then
+        return ctx.reply("Discord ranks cannot assign permanent staff.")
+    end
+    -- Nobody hands out a group above their own.
 	local groups = Core.shared.groups
 	local wanted = groups[a.group]
 	if not ctx.isConsole and not is_admin(ctx.source) then

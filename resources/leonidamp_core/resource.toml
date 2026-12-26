@@ -45,6 +45,7 @@ server_scripts = [
     "server/exports.luau",
     "server/staff_panel.luau",
     "server/guard.luau",
+    "server/discord_staff.luau",
     "server/main.luau",
 ]
 client_scripts = [

@@ -9,7 +9,11 @@ end
 
 provide("lmstaff", function(source, op, args)
 	args = type(args) == "table" and args or {}
-	if op == "lists" then
+	if op == "manualOnly" then
+        local s = Core.sessions[source]
+        return s ~= nil and s.discordRank == nil
+    end
+    if op == "lists" then
 		local jobs, groups, items = {}, {}, {}
 		for name, j in Config.jobs or {} do
 			local grades = {}
