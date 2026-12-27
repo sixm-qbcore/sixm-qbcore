@@ -1,14 +1,14 @@
 local tr=Jobs.say
-local function permitted(p,t,rule,remote)
+local function permitted(p,t,rule,remote,free)
  if p==t then p:notify(tr("notYourself"),"error")return false end
  if remote then return Jobs.can(p,"law",rule.grade)end
- return Jobs.can(p,"law",rule.grade,t)
+ return Jobs.can(p,"law",rule.grade,t,free)
 end
 local function cuffs(p,t,enable)
  local cfg=Config.cuffs
  local info={name=t.fullname}
  local function check()
-  if not permitted(p,t,cfg)then return false end
+  if not permitted(p,t,cfg,nil,not enable)then return false end
   local state=t.metadata.cuffed
   if enable and state==true or not enable and not state then
    p:notify(tr(enable and "alreadyCuffed" or "notCuffed",info),"warning")
@@ -126,7 +126,8 @@ Jobs.command("search","helpSearch",function(p,t)
   t:notify(tr("youSearched",{name=p.fullname}),"warning")
   if not Jobs.progress(p,t,"searching",cfg.ms) or not permitted(p,t,cfg)then return end
   if not agreed and free()then return p:notify(tr("stopped"),"warning")end
-  local ok,err=p:openStash("player:"..t.citizenid,{label=t.fullname})
+  local right=(Config.requires or {})[p.job.name]
+  local ok,err=p:openStash("player:"..t.citizenid,{label=t.fullname,guard=right and {resource="leonidamp_jobs",export="serves"} or nil})
   if not ok then return p:notify(Jobs.why(err),"error")end
   if p.source then searches[p.source]={officer=p,person=t}end
  end)

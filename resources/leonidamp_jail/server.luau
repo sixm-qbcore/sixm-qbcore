@@ -196,6 +196,8 @@ local function authorized(p,minimum)
     if p.job.type~=Config.type then return reject(p,"notYourJob") end
     if not p.job.onDuty then return reject(p,"offDuty") end
     if p.job.grade.level<minimum then return reject(p,"lowGrade") end
+    -- Without the right from Discord that leonidamp_jobs asks for.
+    if select(2,pcall(call,"leonidamp_jobs","barred",p.source))==true then return reject(p,"notYourJob") end
     if records[p.citizenid] or p.metadata.cuffed or p.metadata.isDead then return reject(p,"unable") end
     return true
 end

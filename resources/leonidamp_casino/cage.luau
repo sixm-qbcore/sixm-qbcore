@@ -22,6 +22,10 @@ local function purchase(t,p)
     if key then House.look(key) end
     local job=listing(t)
     if not job or not p.source then return T.say(p,"notForSale") end
+    local called,right=pcall(call,"leonidamp_society","needs",key)
+    local why=LM.discord.missing(p,called and right or nil)
+    if why then return p:notify(why,"error") end
+    if not LM.discord.at(p,t.place) then return end
     local args={company=job.label}
     local ok,why=p:removeMoney("bank",biz.price,C.say("reasonCompany",args))
     if not ok then return T.say(p,why=="timeout" and "unsure" or "noMoney") end
@@ -38,8 +42,11 @@ end
 local function exchange(t,p,kind,n,w)
     if kind=="own" then return C.alone("sale",purchase,t,p) end
     if kind=="take" then return C.deliver(p.citizenid) end
+    -- Not for "take": what waits for them there is theirs.
+    if not LM.discord.at(p,t.place) then return end
     if kind=="cash" then
-        local paid,err=C.cashIn(p.citizenid,n,w)
+        local paid,err=C.cashIn(p.citizenid,n,w,t.place)
+        if err=="barred" then return end
         if paid then return T.say(p,"cashed",{amount=LM.currency(n)},true) end
         return T.say(p,err or "failed")
     end

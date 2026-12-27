@@ -14,6 +14,8 @@ local function hasRole(p,location)
     local job=location.data.job
     return not job or LM.roles.hasJob(p,job,tonumber(location.data.grade))
 end
+-- `requires` of a garage or impound: a right from Discord. The words for it when they lack it, or nil.
+local function barred(p,location) return LM.discord.missing(p,location.data.requires) end
 -- Up and with free hands. Checked again after every wait: a menu may have been open since before.
 local function able(p)
     local state=p.metadata or {}
@@ -31,9 +33,13 @@ local function near(p,location,quiet)
 end
 local function access(p,location,quiet)
     if not near(p,location,quiet) then return false end
-    if hasRole(p,location) then return true end
-    message(p,"jobOnly","error")
-    return false
+    if not hasRole(p,location) then
+        message(p,"jobOnly","error")
+        return false
+    end
+    local why=barred(p,location)
+    if why then LM.ui.notify(p,why,"error") end
+    return not why
 end
 local function throttle(p)
     if LM.events.cooldown(p.source,"vehicle",Config.pause) then return true end
@@ -76,7 +82,8 @@ local function available(p,v,place,map)
     if not map then return false end
     local assigned=map[v.garage]
     if not assigned then return not atHome(p,v.garage) end
-    return not hasRole(p,assigned)
+    -- One they may not enter any more keeps nobody's vehicle: it comes out anywhere.
+    return not hasRole(p,assigned) or barred(p,assigned)~=nil
 end
 local function locationText(p,v,map)
     if v.state=="out" then return say("out") end
@@ -264,7 +271,7 @@ local function recover(p,place,row,account)
     if not near(p,place) or not throttle(p) then return end
     local destination,distance=nil,math.huge
     for _,node in locations() or {} do
-        if node.data.job then continue end
+        if node.data.job or node.data.requires then continue end
         local d=LM.sdk.distance(place,node)
         if d<distance then destination,distance=node,d end
     end

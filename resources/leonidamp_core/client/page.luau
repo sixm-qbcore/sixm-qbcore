@@ -429,6 +429,11 @@ net.on("leonidamp:ui:progress", function(id, def)
 		end)
 	end
 end)
+net.on("leonidamp:staff:revoked", function()
+	for _, kind in { "menu", "dialog" } do
+		if asking[kind] then answer(kind, asking[kind], false) end
+	end
+end)
 net.on("leonidamp:ui:close", function(id)
 	TextUI.close(id)
 	for kind, open in asking do
@@ -440,6 +445,13 @@ net.on("leonidamp:ui:close", function(id)
 	end
 end)
 net.on("leonidamp:ui:notify", Page.notify)
+if provide then
+	provide("discordNotice", function(text)
+		if invoking() ~= "leonidamp_discord" or type(text) ~= "string" then return false end
+		Page.notify({ title = "Discord", text = text, type = "info", ms = 5000 })
+		return true
+	end)
+end
 
 -- A bar that fills takes no mouse, so stopping it is a key.
 on("tick", function()

@@ -1,0 +1,4 @@
+autostart = false
+description = "Example: only listed Discord accounts may join"
+version = "1.0.0"
+server_scripts = ["server.luau"]

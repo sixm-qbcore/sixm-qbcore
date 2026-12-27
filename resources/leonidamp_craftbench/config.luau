@@ -23,6 +23,8 @@ Config.atHome = { "craft_lantern" }
 
 -- The kinds of bench, by the `bench` of the place. "workshop" when a place has none.
 -- jobs: {name = lowest grade}, only for these jobs. duty: and only while on duty.
+-- requires: a right of [discord.permissions] in server.toml, such as "vip.bench". A piece that isn't finished when they
+-- lose it costs nothing; finished ones stay theirs.
 Config.benches = {
 	hands = {}, -- what is made anywhere, in the Crafting tab of the pockets. No place needs this kind
 	workshop = {},
@@ -64,6 +66,7 @@ Config.items = {
 --   needs     {item = count} for one piece
 --   tool      an item one must have. wear: the percent of it one piece costs. At nothing left it breaks
 --   perHour   pieces one character can make in an hour. 0 or nil: no limit
+--   requires  a right of [discord.permissions] in server.toml that one needs to make it
 -- A recipe with an item that no resource has registered isn't shown: ironbar and pickaxe are leonidamp_farm's, oldboot and
 -- seaweed leonidamp_fishing's, lm_daypack leonidamp_backpacks'.
 -- After a change of prices or recipes run packaging/tests/leonidamp_simulation/resources/craftbench_economy.test.mjs.

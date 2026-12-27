@@ -17,7 +17,10 @@ local client = {"prompt", "blipKinds", "roadHud", "clearScreen", "task", "loadin
 local server = {"version", "isReady", "getPlayer", "getLeaveReason", "getPlayerByCitizenId", "getSources",
     "getItemCount", "hasPermission", "getPlaces", "holdLooks", "vehicleModels",
     "gesture", "vehicleHud", "dropsAgain", "lmstaff", "stowWeapon", "audience",
-    "inventoryTab", "inventoryTabShow", "inventoryTabRemove"}
+    "inventoryTab", "inventoryTabShow", "inventoryTabRemove",
+    "getPlayerIdentifierByType", "getDiscordRoles", "hasDiscordRole", "hasAnyDiscordRole", "hasAllDiscordRoles",
+    "isDiscordLinked", "isDiscordMember", "refreshDiscordRoles", "getDiscordPermissions", "hasDiscordPermission",
+    "getDiscordSyncStatus"}
 
 -- Local-only operations. Never serialize functions or turn mutations into public RPCs.
 -- A held player object must still represent the active session.
@@ -42,6 +45,53 @@ local function localService(names)
     if not sdk then return nil end
     local methods = {}
     for _, name in names do methods[name] = sdk[name] end
+    return table.freeze(methods)
+end
+
+-- Rights from Discord, server only. `ref`: a player or their number. Asked anew each time; no leonidamp_discord: no.
+local discord = nil
+if not CLIENT then
+    local function number(ref) return if type(ref) == "table" then ref.source else ref end
+    local methods = {}
+    for key, export in {identifier = "discordIdentifier", roles = "discordRoles", permissions = "discordPermissions",
+        status = "discordStatus", refresh = "discordRefresh"} do
+        methods[key] = function(ref, ...) return call("leonidamp_lib", export, number(ref), ...) end
+    end
+    for key, export in {hasRole = "discordHasRole", hasAnyRole = "discordHasAnyRole", hasAllRoles = "discordHasAllRoles",
+        isLinked = "discordIsLinked", isMember = "discordIsMember", can = "discordCan"} do
+        methods[key] = function(ref, ...) return call("leonidamp_lib", export, number(ref), ...) == true end
+    end
+    -- For a setting `requires`: nil when it is unset or they have that right, else the words that say what is missing.
+    -- With `name` these are about that person, for somebody else to read.
+    methods.missing = function(ref, requires, name)
+        if requires == nil then return nil end
+        local language = if sdk then sdk.language() else "en"
+        local allowed, words = call("leonidamp_lib", "discordAllows", number(ref), requires, language, name)
+        if allowed == true then return nil end
+        return if allowed == false and words then words else "This can't be checked right now."
+    end
+    -- Whether they may use this place now, by its `requires`. Ask it after the last wait, right before anything changes
+    -- hands: a menu can be open for long. They are told why not, unless `quiet`.
+    methods.at = function(p, place, quiet)
+        local why = methods.missing(p, place and place.data and place.data.requires)
+        if why and not quiet then p:notify(why, "error") end
+        return why == nil
+    end
+    discord = table.freeze(methods)
+end
+
+-- Any place can ask for a right: /place set <number> requires <right>, or data.requires in config/places.luau.
+-- `own`: the resource asks by itself, also at the start, for a place that has something to give back without the right.
+local function registry(names)
+    local service = localService(names)
+    if CLIENT or not service then return service end
+    local methods = table.clone(service)
+    methods.registerPlaceType = function(kind, def, fn, own)
+        return sdk.registerPlaceType(kind, def, if own then fn else fn and function(p, place, ...)
+            if not discord.at(p, place) then return end
+            return fn(p, place, ...)
+        end)
+    end
     return table.freeze(methods)
 end
 
@@ -105,7 +155,7 @@ LM = table.freeze({
         "getCharacter", "nearbyPlayers", "findPlayer", "isLoaded"}),
     events = localService({"on", "thread", "wait", "await", "registerCallback", "callback",
         "registerCommand", "cooldown", "notify"}),
-    registry = localService({"registerItem", "registerJob", "registerGang", "registerUsableItem",
+    registry = registry({"registerItem", "registerJob", "registerGang", "registerUsableItem",
         "registerPlaceType", "addPlace", "removePlace", "getPlaces"}),
     economy = playerService({"getMoney", "addMoney", "removeMoney", "setMoney",
         "transferMoney", "moveMoney", "getTransactions"}),
@@ -119,6 +169,7 @@ LM = table.freeze({
     vehicles = sdk and sdk.vehicles,
     society = sdk and sdk.society,
     lib = shared,
+    discord = discord,
     core = proxy("leonidamp_bridge", if CLIENT then client else server),
     sdk = sdk,
     -- Never cache a character across disconnect or character selection.

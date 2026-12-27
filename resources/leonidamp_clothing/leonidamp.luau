@@ -8,7 +8,7 @@
 --
 -- LeonidaMP framework, LGPL-3.0-or-later. Documentation: docs/ in the repository.
 
-local VERSION = "0.4.2"
+local VERSION = "0.4.4"
 local CORE = "leonidamp_core"
 
 -- The server installs its door functions before it loads the first script.

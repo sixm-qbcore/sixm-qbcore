@@ -20,16 +20,20 @@ function Homes.able(p): boolean
 	return who and who.pos ~= nil and who.zone == 0 and not p.metadata.isDead and not p.metadata.cuffed and not p.metadata.leonidamp_jail
 end
 local function on_foot(p): boolean return type(record(p.source).car) ~= "table" end
+-- leonidamp_jobs may ask their job for a right from Discord that they lack.
+local function serves(p): boolean
+	return p.job.onDuty == true and p.job.type ~= nil and select(2, pcall(call, "leonidamp_jobs", "barred", p.source)) ~= true
+end
 local function police(p): boolean
 	local rule = Config.police
-	return p.job.onDuty == true and p.job.type ~= nil and table.find(rule.types, p.job.type) ~= nil and p.job.grade.level >= rule.grade
+	return p.job.type ~= nil and table.find(rule.types, p.job.type) ~= nil and p.job.grade.level >= rule.grade and serves(p)
 end
 local function searching(p, home): boolean
 	return Config.police.storage == true and home.owner ~= nil and Homes.isRaided(home.id) and police(p)
 end
 local function medic(p): boolean
 	local rule = Config.medics
-	return p.job.onDuty == true and p.job.type ~= nil and table.find(rule.types, p.job.type) ~= nil and p.job.grade.level >= rule.grade
+	return p.job.type ~= nil and table.find(rule.types, p.job.type) ~= nil and p.job.grade.level >= rule.grade and serves(p)
 end
 local function at(p, point, reach: number): boolean return point ~= nil and p:isNear(point, reach) end
 -- The door they are at, the nearest or `n`: its number, or nil. A leaf counts as the door it belongs to.

@@ -129,7 +129,7 @@ local function for_clients(staff: boolean)
 end
 
 local function is_staff(s): boolean
-	return s ~= nil and s.user ~= nil and s.user.staff ~= nil and s.user.staff ~= Core.registry.lowest
+	return s ~= nil and s.user ~= nil and (s.discordRank ~= nil or (s.user.staff ~= nil and s.user.staff ~= Core.registry.lowest))
 end
 
 function Places.sendTo(source: number)

@@ -13,7 +13,9 @@ local serial = 0
 local within = Rules.window(Config.limits.burst, Config.limits.seconds)
 
 local function here(p) return p.source ~= nil and LM.players.getPlayer(p.source) == p end
-local function hears(p, incident) return here(p) and p.citizenid ~= incident.except and Rules.hears(p.job, incident) end
+-- On duty, but without the right from Discord that leonidamp_jobs asks for: no calls.
+local function barred(p) return select(2, pcall(call, "leonidamp_jobs", "barred", p.source)) == true end
+local function hears(p, incident) return here(p) and p.citizenid ~= incident.except and Rules.hears(p.job, incident) and not barred(p) end
 local function able(p) return not p.metadata.isDead and not p.metadata.cuffed and not p.metadata.leonidamp_jail end
 -- Someone whose job may get incidents: only their games tell us of menus that close.
 local function listens(p)
@@ -317,7 +319,7 @@ end
 provide("open", function(source)
 	local p = type(source) == "number" and LM.players.getPlayer(source)
 	if not p then return false, "no_player" end
-	if not p.job or p.job.onDuty ~= true or not listens(p) then
+	if not p.job or p.job.onDuty ~= true or not listens(p) or barred(p) then
 		p:notify(say("offDuty"), "warning")
 		return false, "off_duty"
 	end
@@ -374,6 +376,10 @@ local function review(p)
 end
 LM.events.on("playerLoaded", review)
 LM.events.on("jobChanged", review)
+LM.lifecycle.listen("leonidamp:discord:permissionsChanged", function(source)
+	local p = LM.players.getPlayer(source)
+	if p then LM.events.thread(review, p) end
+end)
 -- Down, cuffed or in jail: they go nowhere, and the call is open to the others. Free again: they are asked again.
 LM.events.on("playerUpdated", function(p, what)
 	if what ~= "metadata" or not here(p) or (unfit[p.source] == true) == not able(p) then return end
@@ -396,7 +402,7 @@ end)
 local asks={}
 local MOST = 30 -- calls in one answer, the newest
 function asks.calls(p)
-	if not p.job or p.job.onDuty ~= true or not listens(p) then return { duty = false, list = {} } end
+	if not p.job or p.job.onDuty ~= true or not listens(p) or barred(p) then return { duty = false, list = {} } end
 	local list, all, at = {}, sorted(), p:position()
 	for i = #all, 1, -1 do
 		local incident = all[i]

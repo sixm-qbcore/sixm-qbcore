@@ -130,20 +130,27 @@ local function reserve(id,n,slot,key)
     local messages={not_enough_items="noChips",unsure="unsure"}
     return false,messages[why] or "failed"
 end
-function C.take(id,seat,n)
+-- `place`: where they play. "barred": they were told why.
+local function welcome(id,place)
+    local p=place and people.getPlayerByCitizenId(id)
+    return not p or LM.discord.at(p,place)
+end
+function C.take(id,seat,n,place)
     return C.alone(id,function()
         local r=C.book(id)
         if not r then return false,"failed" end
         reset(r)
         local cap=Config.dailyLoss
         if cap>0 and r.lost+total(r.held)+n>cap then return false,"dailyLoss" end
+        if not welcome(id,place) then return false,"barred" end
         return reserve(id,n,r.held,seat)
     end)
 end
-function C.cashIn(id,n,w)
+function C.cashIn(id,n,w,place)
     return C.alone(id,function()
         local r=C.book(id)
         if not r then return false,"failed" end
+        if not welcome(id,place) then return false,"barred" end
         local ok,reason=reserve(id,n,r,w)
         if not ok then return false,reason end
         pay(id)

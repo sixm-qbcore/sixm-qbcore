@@ -48,6 +48,8 @@ local function spawn(p,site,item)
  end
  if not Jobs.here(p) or p.job.name~=job or not p.job.onDuty or p.metadata.isDead or p.metadata.cuffed then return end
  if p.job.grade.level<(tonumber(item.grade) or 0) or not p:isNear(site,6) or full() then return end
+ local why=Jobs.missing(p,item,site.data)
+ if why then return p:notify(why,"error")end
  local ok,object=pcall(spawn_car,p.source,model.model,opts)
  if not ok or not object then return p:notify(tr("fleetNoRoom"),"error")end
  local lease={name=item.name,label=model.label or item.name,object=object,job=job,source=p.source,updated=now()}
@@ -71,7 +73,8 @@ local function counter(p,site)
    if not model then continue end
    local rank=tonumber(item.grade) or 0
    local low=rank>job.grade.level
-   table.insert(rows,{label=model.label or item.name,value=i,disabled=low,right=low and tr("fromGrade",{grade=rank}) or nil})
+   local why=not low and Jobs.missing(p,item) or nil
+   table.insert(rows,{label=model.label or item.name,value=i,description=why,disabled=low or why~=nil,right=low and tr("fromGrade",{grade=rank}) or nil})
   end
   if #rows==0 then return p:notify(tr("fleetNone"),"error")end
   local selection=p:menu({title=site.label,items=rows,subtitle=tr("fleetHelp")})

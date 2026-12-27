@@ -69,10 +69,10 @@ local function reconcile(t,id)
         local delta=request.total-(t.stakes[id] or 0)
         local ok,err=true,nil
         if delta<0 then C.back(id,t.key,-delta)
-        elseif delta>0 then ok,err=C.take(id,t.key,delta) end
+        elseif delta>0 then ok,err=C.take(id,t.key,delta,t.place) end
         if not ok then
             local p=LM.players.getPlayerByCitizenId(id)
-            if p then T.say(p,err or "failed") end
+            if p and err~="barred" then T.say(p,err or "failed") end
         else t.stakes[id]=request.total>0 and request.total or nil end
         request.done(ok)
         T.show(t)

@@ -170,6 +170,20 @@ end
 
 -- Waits. Nothing can be chosen while the list is being read: what comes back would
 -- be about a list that isn't true any more.
+-- An optional bonus affects creation only. Existing characters stay playable.
+local function slots(source)
+	local base, bonus = Config.characters.slots, 0
+	local rules = Config.characters.requires
+	if type(rules) ~= "table" or base >= 20 then return base end
+	for permission, extra in rules do
+		if type(permission) == "string" and type(extra) == "number" and extra % 1 == 0 and extra > bonus
+			and call("leonidamp_discord", "HasDiscordPermission", source, permission) == true then
+			bonus = extra
+		end
+	end
+	return math.min(20, base + bonus)
+end
+
 local function show_characters(source: number, s)
 	s.stage = "listing"
 	local list, why = list_characters(s)
@@ -195,7 +209,7 @@ local function show_characters(source: number, s)
 		open = true,
 		scene = Sessions.scene(front(s, list)),
 		wait = s.playAfter and math.max(0, math.ceil(s.playAfter - now())) or 0,
-		max = Config.characters.slots,
+		max = slots(source),
 		canDelete = Config.characters.canDelete,
 		list = list,
 		models = models,
@@ -468,7 +482,7 @@ local function create(source: number, form: any)
 	if not s or s.stage ~= "choosing" or type(form) ~= "table" or not LeonidaMP.cooldown(source, "create", 1) then
 		return
 	end
-	if #s.list >= Config.characters.slots then
+	if #s.list >= slots(source) then
 		return refuse(source, "error.no_slot")
 	end
 	if wait_left(s) > 0 then
@@ -520,6 +534,10 @@ local function create(source: number, form: any)
 					refuse(source, why and "error.database" or "error.person_taken")
 				end
 				return
+			end
+			if #s.list >= slots(source) then
+				naming[key], s.stage = nil, "choosing"
+				return refuse(source, "error.no_slot")
 			end
 			set_timeout(10000, function()
 				naming[key] = nil -- in the database by then, and found there
@@ -592,6 +610,8 @@ function Sessions.release(source: number, s, reason: string)
 	for viewer in table.clone(c.inventory.viewers) do
 		Core.inventory.close(viewer)
 	end
+	-- Released characters stay cached and can be read by offline callers.
+	c.group, s.discordRank, s.nativeLease = s.user.staff, nil, nil
 	c.lastPlayed = os.time()
 	Core.characters.save(c)
 	emit("leonidamp:playerUnloaded", source, Core.characters.mirror(c), reason)

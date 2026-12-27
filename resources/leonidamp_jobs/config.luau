@@ -7,6 +7,12 @@ Config = {
 	locale = nil, -- nil: the language of leonidamp_core. Or a table of Config.text below: "en", "fr"
 	reach = 3, -- metres between two people for anything one does to the other
 
+	-- A right of [discord.permissions] in server.toml that a job needs here, by its name: to go on duty, for the commands
+	-- of the police and the ambulance, the armoury and the vehicles. Without the right they keep the job and what they
+	-- have, can go off duty, give vehicles back and take handcuffs off. { police = "job.police", ambulance = "job.ems" }
+	-- An armoury, an item in it and a vehicle of the fleet can have a `requires = "..."` of their own as well.
+	requires = {},
+
 	duty = {
 		command = true, -- /duty from anywhere; false: only at a "duty" place
 		never = { unemployed = true }, -- jobs without duty

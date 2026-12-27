@@ -2,5 +2,5 @@ description = "LeonidaMP shared utilities"
 version = "1.0.0"
 dependencies = ["leonidamp_core"]
 autostart = true
-server_scripts = ["shared.luau"]
+server_scripts = ["shared.luau", "config.luau", "discord.luau"]
 client_scripts = ["shared.luau"]

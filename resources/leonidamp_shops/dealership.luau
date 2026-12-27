@@ -4,7 +4,7 @@ local function garage(place)
     local best,minimum=nil,math.huge
     for _,node in LM.registry.getPlaces("garage") or {} do
         if requested and node.name==tostring(requested) then return node end
-        if node.data.job then continue end
+        if node.data.job or node.data.requires then continue end
         local distance=LM.sdk.distance(place,node)
         if distance<minimum then best,minimum=node,distance end
     end
@@ -79,6 +79,10 @@ local function deliver(p,place,id)
     if not called then error(vehicle,0) end
     return vehicle~=nil
 end
+-- The words for a right from Discord they lack to buy it, or nil. `name`: as somebody else reads them.
+local function barred(p,category,car,name)
+    return LM.discord.missing(p,category.requires,name) or LM.discord.missing(p,car.requires,name)
+end
 local function payments(p,price)
     local choices={}
     for _,key in Config.accounts do
@@ -134,9 +138,11 @@ local function refuse(offer)
     declined[offer.dealer.citizenid..">"..offer.buyer.citizenid]=now()+(tonumber(offers.pause) or 60)
     tell(offer.dealer,"offerRefused","warning",{name=offer.buyer.fullname})
 end
-local function sell(p,place,car)
+local function sell(p,place,car,category)
     local buyer=customer(p)
     if not buyer then return tell(p,"nobodyBeside") end
+    local why=LM.discord.missing(buyer,place.data.requires,buyer.fullname) or barred(buyer,category,car,buyer.fullname)
+    if why then return LM.ui.notify(p,why,"error") end
     local rows={}
     for _,percent in offers.margins or {0} do
         local price=car.price+math.floor(car.price*math.max(0,tonumber(percent) or 0)/100)
@@ -151,7 +157,7 @@ local function sell(p,place,car)
     for _,other in waiting do
         if other.dealer.citizenid==p.citizenid then return tell(p,"offerPending","warning",{name=other.buyer.fullname}) end
     end
-    local offer={dealer=p,buyer=buyer,place=place,car=car,price=price}
+    local offer={dealer=p,buyer=buyer,place=place,car=car,category=category,price=price}
     waiting[buyer.citizenid]=offer
     LM.lifecycle.after(1000*math.max(5,tonumber(offers.wait) or 60),function()
         if offer.paying or not withdraw(offer) then return end
@@ -185,6 +191,11 @@ local function consider(offer)
         local home=garage(place)
         if not home then return tell(buyer,"noGarage","error") end
         if not Shop.checkout(buyer,place) then return end
+        local why=barred(buyer,offer.category,car)
+        if why then
+            tell(p,"offerRefused","warning",{name=buyer.fullname})
+            return LM.ui.notify(buyer,why,"error")
+        end
         local vehicle,why=LM.garage.buyVehicle(buyer,car.model,price,payment,{garage=home.name,label=car.label})
         if not vehicle then
             tell(p,"offerRefused","warning",{name=buyer.fullname})
@@ -216,18 +227,20 @@ LM.lifecycle.every(1000,function()
     end
     for pair,till in declined do if now()>=till then declined[pair]=nil end end
 end)
-local function purchase(p,place,car)
+local function purchase(p,place,car,category)
     local choices=payments(p,car.price)
     if dealer(p) then table.insert(choices,{label=text("sellBeside"),value="sell"}) end
     local payment=LM.ui.menu(p,{items=choices,title=car.label,subtitle=LM.currency(car.price)})
     if not payment or not Shop.valid(p,place) then return end
     if payment=="sell" then
-        if dealer(p) then return sell(p,place,car) end
+        if dealer(p) then return sell(p,place,car,category) end
         return
     end
     local home=garage(place)
     if not home then return LM.ui.notify(p,text("noGarage"),"error") end
     if not Shop.checkout(p,place) then return end
+    local why=barred(p,category,car)
+    if why then return LM.ui.notify(p,why,"error") end
     local vehicle,why=LM.garage.buyVehicle(p,car.model,car.price,payment,{garage=home.name,label=car.label})
     if not vehicle then return Shop.failed(p,why) end
     local status=if deliver(p,place,vehicle.id) then "boughtHere" else "boughtVehicle"
@@ -246,9 +259,13 @@ local function showroom(p,place)
         local category=Config.vehicles[index]
         Shop.browse(p,place,Shop.name("categories",category.id),function()
             local options={}
-            for i,v in category.vehicles do options[i]={value=i,label=v.label,right=LM.currency(v.price)} end
+            for i,v in category.vehicles do
+                -- A dealer may still offer it to somebody who has the right.
+                local why=barred(p,category,v)
+                options[i]={value=i,label=v.label,right=LM.currency(v.price),description=why,disabled=why~=nil and not dealer(p) or nil}
+            end
             return options
-        end,function(i) purchase(p,place,category.vehicles[i]) end)
+        end,function(i) purchase(p,place,category.vehicles[i],category) end)
     end
     local requested=place.data.category
     if requested then

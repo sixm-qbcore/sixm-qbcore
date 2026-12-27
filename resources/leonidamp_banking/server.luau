@@ -22,7 +22,7 @@ local function seated(source)
 end
 local function atDesk(actor,desk,explain)
     local radius=math.max(Config.reach,3+(tonumber(desk.data.radius) or 0))
-    if LM.character.isNear(actor,desk,radius) and not (desk.onFoot and seated(actor.source)) then return true end
+    if LM.character.isNear(actor,desk,radius) and not (desk.onFoot and seated(actor.source)) then return LM.discord.at(actor,desk,not explain) end
     if explain then ui.notify(actor,caption("walkedAway"),"warning") end
     return false
 end

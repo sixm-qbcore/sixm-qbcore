@@ -18,9 +18,8 @@ See LICENSE.GPL.
 ## Local changes
 
 The installer, SDK and tests use `resources/leonidamp/` at the repository
-root. The branded core, SDK, native ground resource and host recipe retain
-version 0.4.2 for build 196, protocol 11. The other resource manifests
-track upstream 1.0.0. The original vendored resources remain a reference.
+root. The branded core, SDK and host recipe use version 0.4.4 for build
+10004, protocol 11. Individual add-ons have their own versions. The original vendored resources remain a reference.
 
 Local patches adapt resource names, scripts, events, commands and database
 objects. The core reads health locally for the optional HUD bar. One
@@ -143,6 +142,8 @@ The phone's icons, app tiles and wallpapers are drawn by code of this project
 synthesised by `packaging/phone-demo/sounds.py`; no recording was used.
 Barlow and Barlow Condensed are under the SIL Open Font License 1.1, whose text
 is beside them in `ui/fonts`.
+
+The local `leonidamp_discord` resource and its five examples use the RP framework licence (LGPL-3.0-or-later). No Discord bot credentials are distributed.
 
 ## Source offer
 

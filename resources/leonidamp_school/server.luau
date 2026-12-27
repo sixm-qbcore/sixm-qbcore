@@ -25,6 +25,7 @@ local function purchase(p,site,name,price,memo)
  local key=p:menu({title=name,items=rows,subtitle=LM.currency(price)})
  if not key then return nil,true end
  if not valid(p) or not p:isNear(site,6) or not table.find(cfg.accounts,key) then return nil end
+ if not LM.discord.at(p,site) then return nil end
  if p:removeMoney(key,price,tr(memo))then return key end
  p:notify(tr("noMoney"),"error")
  return nil
@@ -317,7 +318,7 @@ local function desk(p,site)
  end
  while true do
   local key=p:menu({title=site.label,items=rows})
-  if not enabled[key] or not valid(p) or not p:isNear(site,6)then return end
+  if not enabled[key] or not valid(p) or not p:isNear(site,6) or not LM.discord.at(p,site)then return end
   local back
   if key=="theory" then back=quiz(p,site)else back=road(p,site,key)end
   if back~=true then return end

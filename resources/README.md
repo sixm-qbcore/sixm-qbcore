@@ -1,14 +1,16 @@
 # LeonidaMP / RP resources
 
-[Server packages](https://sixm.run/en/artifacts) Â· [Docs](https://sixm.run/en/docs) Â· [Showcase](https://sixm.run/en/scripts) Â· [Discord](https://discord.gg/qbcore)
+[Server packages](https://sixm.run/en/artifacts) · [Docs](https://sixm.run/en/docs) · [Showcase](https://sixm.run/en/scripts) · [Discord](https://discord.gg/qbcore)
 
 ## Install on a test server
 
-1. Start a clean **build 10002** server with the LeonidaMP RP recipe. Use RP recipe 0.4.3 with Launcher 1.1.4 and the matching client.
+1. Start a clean **build 10004** server with the LeonidaMP RP recipe. Use RP recipe [0.4.4](../artifacts/leonidamp-rp.json) with Launcher 1.2.0 and the matching client.
 2. For an existing city, stop the server and back up both server and server-data. Test on a private copy. Replace only the server directory first.
 3. Use the matching RP upgrade package and follow UPGRADE.md with Node.js 22.16 or later. The repository ZIP is a source reference. Copying over existing files can overwrite configuration or leave obsolete files behind.
 4. Review all .new defaults. Keep the template and developer tools disabled in production.
 5. Check resources with `resources --json`. Join through F8 and verify a returning character's balance, inventory and vehicle before reopening.
+
+For optional Discord roles and admission, follow the [setup guide](../docs/discord-integration/quick-start.md) or [migrate from the old worker](../docs/discord-integration/migrate-from-worker.md).
 
 ## Credits and licensing
 
@@ -35,6 +37,7 @@ You can use, edit and share these resources under their [applicable licences and
 | [leonidamp_craftbench](./leonidamp_craftbench) | LeonidaMP craft benches: making and mending legal, everyday things from materials | leonidamp_core, leonidamp_lib, leonidamp_bridge |
 | [leonidamp_delivery](./leonidamp_delivery) | LeonidaMP delivery: parcels to carry, for anyone | leonidamp_core, leonidamp_lib, leonidamp_bridge |
 | [leonidamp_dice](./leonidamp_dice) | LeonidaMP dice: roll dice or toss a coin, seen by those nearby | leonidamp_core, leonidamp_lib, leonidamp_bridge |
+| [leonidamp_discord](./leonidamp_discord) | Verified Discord identity, roles and admission | leonidamp_core, leonidamp_lib, leonidamp_bridge |
 | [leonidamp_emotes](./leonidamp_emotes) | LeonidaMP emotes: a menu of gestures | leonidamp_core, leonidamp_lib, leonidamp_bridge |
 | [leonidamp_farm](./leonidamp_farm) | LeonidaMP farm: jobs that staff make in the game, step by step | leonidamp_core, leonidamp_lib, leonidamp_bridge |
 | [leonidamp_fishing](./leonidamp_fishing) | LeonidaMP fishing: catch fish, and sell them | leonidamp_core, leonidamp_lib, leonidamp_bridge |

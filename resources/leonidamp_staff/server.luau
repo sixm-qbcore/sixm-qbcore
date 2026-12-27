@@ -61,6 +61,44 @@ local function core(id,op,args)
     if ok then return a,b end
     return nil,tostring(a)
 end
+local epochs, active = {}, {}
+local function revoke(id)
+    epochs[id]=nil
+    active[id]=nil
+    pcall(anticheat.exempt,id,false)
+    if spectating and spectating(id) then spectate(id,nil) end
+end
+provide("revoke",function(id)
+    if invoking()~="leonidamp_core" then return false end
+    revoke(id)
+    return true
+end)
+local function epoch(id)
+    if not epochs[id] then epochs[id]={} end
+    return epochs[id]
+end
+local function reset(id)
+    revoke(id)
+    send(id,"revoked")
+end
+L.listen("leonidamp:playerUnloaded",reset)
+L.listen("other_resource_stopping",function(name)
+    if name=="leonidamp_core" then
+        for id in epochs do reset(id) end
+    end
+end)
+local sdkMethods={
+    ["money.add"]="addMoney",["money.set"]="setMoney",["money.remove"]="removeMoney",
+    ["item.add"]="addItem",["item.remove"]="removeItem",
+}
+local function mutate(id,x,method,...)
+    -- Platform admins may use the standard economy SDK without a group.
+    if is_admin(id) and sdkMethods[method] then return x[sdkMethods[method]](x,...) end
+    local auth=core(id,"authority")
+    if not is_admin(id) and (not auth or auth.group~=(X.getPlayer(id) or {}).group) then return false end
+    return call("leonidamp_core","lmstaff",id,"mutate",{group=auth and auth.group,target=x.source,citizenid=x.citizenid,
+        method=method,values={...}})
+end
 local function rank(group) return (LM.sdk.shared.groups[group] or {}).level or 0 end
 local function level(id) return is_admin(id) and 1000 or rank((X.getPlayer(id) or {}).group) end
 local function title(id)
@@ -82,6 +120,9 @@ local function grants(id)
     local result={}
     local x=X.getPlayer(id)
     local admin=is_admin(id)
+    local auth=not admin and core(id,"authority")
+    -- The SDK mirror may still hold yesterday's group or another character.
+    if not admin and (not auth or not x or x.group~=auth.group or x.citizenid~=auth.citizenid) then return result end
     if admin or x and x.group=="owner" then
         for _,perm in permissions do result[perm]=true end
     elseif x then
@@ -93,7 +134,7 @@ local function grants(id)
             if not result[perm] and x:can("lmstaff."..perm) then result[perm]=true end
         end
     end
-    if not admin and (result["access.manage"] or result["server.resources"]) and core(id,"manualOnly")~=true then
+    if not admin and (result["access.manage"] or result["server.resources"]) and auth.temporary then
         result["access.manage"]=nil
         result["server.resources"]=nil
     end
@@ -146,7 +187,9 @@ local function authorize(id,path)
     return r.handle
 end
 local function invoke(fn,id,a,path)
+    local ticket=epoch(id)
     local success,ok,msg,payload=pcall(fn,id,inputTable(a))
+    if epochs[id]~=ticket or (routes[path] and not authorize(id,path)) then return {ok=false,message="Access changed."} end
     if success then return {ok=ok==true,message=msg,data=payload} end
     print("[lmstaff] "..path.." failed: "..tostring(ok))
     return {ok=false,message="Something went wrong. It's in the server log."}
@@ -168,7 +211,9 @@ provide("run",function(src,path,a)
     if not id then return false,"Unknown request." end
     local fn,err=authorize(id,tostring(path))
     if not fn then return false,err end
+    local ticket=epoch(id)
     L.after(0,function()
+        if epochs[id]~=ticket then return end
         LM.events.thread(function()
             local current,why=authorize(id,path)
             send(id,"ran",current and invoke(current,id,a,path) or {ok=false,message=why})
@@ -215,6 +260,7 @@ end
 L.listen("player_left",function(p)
     if type(p)~="table" or not p.id then return end
     positions[p.id]=nil
+    revoke(p.id)
     for _,row in seen do if row.lastId==p.id then row.seen=os.time() end end
     for i,row in recent() do if i>Config.keep.seen then seen[row.key]=nil end end
     save("seen",seen)
@@ -508,6 +554,8 @@ local function open(id)
     if not rights.panel then return false end
     local row=seen[key(id)]
     if row then row.char=(X.getPlayer(id) or {}).fullname or row.char end
+    epoch(id)
+    active[id]=is_admin(id) and "admin" or true
     send(id,"open",{me={name=name(id),id=id,rank=title(id) or "Staff"},perms=rights,theme=Config.theme,
         serverName=Config.serverName,framework="Roleplay",durations=Config.durations,warnLimit=Config.warnings.limit,
         radii={25,50,100,250,500},reports=counts()})
@@ -525,6 +573,14 @@ listen("noclipped",function(id,on,why)
     else log(id,on==true and "turned noclip on (/noclip)" or "turned noclip off (/noclip)") end
 end,10)
 
+-- Platform admin revocation has no group event.
+L.every(1000,function()
+    for id,held in active do
+        -- Who keeps a rank after losing server admin still loses what only an admin has.
+        if not can(id,"panel") or held=="admin" and not is_admin(id) then reset(id)
+        elseif is_admin(id) then active[id]="admin" end
+    end
+end)
 local accounts={cash="Cash",bank="Bank",dirty="Marked bills"}
 local function profile(x)
     local job=x.job or {}
@@ -639,7 +695,7 @@ action("cuffs",{label="Take off handcuffs",icon="fa-unlock",perm="players.freeze
     if not x.metadata.cuffed then return false,"They wear none." end
     -- As /uncuff has it: an arrested moderator doesn't let themselves go.
     if id==n and not x:can("command.uncuff") then return false,"You can't free yourself. Ask an admin." end
-    local ok,reason=x:setMeta("cuffed",false)
+    local ok,reason=mutate(id,x,"meta.set","cuffed",false)
     if not ok then return failed(reason) end
     log(id,"took the handcuffs off",label(n))
     notice(n,"Staff took your handcuffs off.")
@@ -665,6 +721,7 @@ action("homes",{label="Their homes",icon="fa-home",perm="rp.view",needs="leonida
     local homes=inputTable(call("leonidamp_residence","homesOf",x.citizenid))
     if #homes==0 then return false,"They have no home, and no key to one." end
     log(id,"looked at the homes of",label(n))
+    local ticket=epoch(id)
     LM.events.thread(function()
         local rows={}
         for _,home in homes do
@@ -672,7 +729,7 @@ action("homes",{label="Their homes",icon="fa-home",perm="rp.view",needs="leonida
                 description=home.mine~="own" and "Has a key" or home.state=="rented" and "Rents it" or "Owns it"})
         end
         local pick=me:menu({title="Homes of "..x.fullname,items=rows,near=false})
-        if pick and me.source then emit("leonidamp:phone:homes",me.source,me.citizenid,"staff",pick) end
+        if pick and epochs[id]==ticket and me.source==id and can(id,"rp.view") and me:can("admin.homes") and higher(id,n) then emit("leonidamp:phone:homes",me.source,me.citizenid,"staff",pick) end
     end)
     return data({close=true})
 end})
@@ -697,8 +754,13 @@ target("players.warn","players.warn",function(id,n,a)
     page(n,"warned",{reason=reason,by=name(id),count=count,limit=cfg.limit})
     log(id,"warned",label(n),reason)
     if cfg.limit<=0 or count<cfg.limit then return true,"Warned ("..count.." of "..cfg.limit.." this week)." end
-    L.after(4000,function() if key(n)==k then kick(n,"Too many warnings: "..reason) end end)
-    log(0,"kicked",label(n),count.." warnings in "..cfg.days.." days")
+    local ticket=epoch(id)
+    L.after(4000,function()
+        if epochs[id]~=ticket or key(n)~=k or not authorize(id,"players.warn") or not higher(id,n) then return end
+        if warningCount(k,cfg.days)<cfg.limit then return end
+        log(0,"kicked",label(n),count.." warnings in "..cfg.days.." days")
+        kick(n,"Too many warnings: "..reason)
+    end)
     return true,"Warned. That was warning "..count..", so they are kicked."
 end)
 route("players.clearWarnings","bans.edit",function(id,a)
@@ -749,34 +811,35 @@ local function move(id,n,bring)
     local x=X.getPlayer(mover)
     if not x then return false,bring and noCharacter or "Choose a character first." end
     remember(mover)
-    local ok,why=x:teleport(point)
+    local ok,why=mutate(id,x,"body.teleport",point)
     if ok==false or ok==nil and why then return false,"Couldn't "..(bring and "bring them" or "go").." ("..tostring(why)..")." end
     log(id,bring and "brought" or "went to",label(n))
     return true,bring and "Brought." or "On your way."
 end
 route("players.goto","players.teleport",function(id,a) return move(id,tonumber(a.target),false) end)
 target("players.bring","players.teleport",function(id,n) return move(id,n,true) end)
-local function back(n)
+local function back(id,n)
     local point,x=positions[n],X.getPlayer(n)
     if not point or not x then return false end
     positions[n]=nil
-    x:teleport(point)
+    mutate(id,x,"body.teleport",point)
     return true
 end
 target("players.return","players.teleport",function(id,n)
-    if not back(n) then return false,"Nowhere to send them back to." end
+    if not back(id,n) then return false,"Nowhere to send them back to." end
     log(id,"sent back",label(n))
     return true,"Sent back."
 end)
 character("players.revive","players.revive",function(id,n,x)
-    local ok,why=x:revive()
+    local ok,why=mutate(id,x,"body.revive")
     if ok==false or ok==nil and why then return false,"Couldn't revive ("..tostring(why)..")." end
     log(id,"revived",label(n))
     return true,"Revived."
 end)
 character("players.heal","players.revive",function(id,n,x)
-    x:heal()
-    for _,k in {"hunger","thirst"} do x:setMeta(k,100) end
+    local ok,why=mutate(id,x,"body.heal")
+    if not ok then return failed(why) end
+    for _,k in {"hunger","thirst"} do mutate(id,x,"meta.set",k,100) end
     log(id,"healed",label(n))
     return true,"Healed, fed and watered."
 end)
@@ -786,9 +849,9 @@ character("rp.money","rp.money",function(id,n,x,a)
     if not (amount>=0 and amount<math.huge) or amount==0 and a.mode~="set" then return false,"Give an amount." end
     local reason="Staff: "..name(id)
     local ok,why,action
-    if a.mode=="add" then action="gave money to" ok,why=x:addMoney(a.account,amount,reason)
-    elseif a.mode=="remove" then action="took money from" ok,why=x:removeMoney(a.account,amount,reason)
-    elseif a.mode=="set" then action="set the money of" ok,why=x:setMoney(a.account,amount,reason)
+    if a.mode=="add" then action="gave money to" ok,why=mutate(id,x,"money.add",a.account,amount,reason)
+    elseif a.mode=="remove" then action="took money from" ok,why=mutate(id,x,"money.remove",a.account,amount,reason)
+    elseif a.mode=="set" then action="set the money of" ok,why=mutate(id,x,"money.set",a.account,amount,reason)
     else return false,"Pick add, remove or set." end
     if not ok then return false,"Couldn't change it ("..tostring(why or "not enough")..")." end
     log(id,action,label(n),a.account.." $"..amount)
@@ -800,7 +863,7 @@ character("rp.item","rp.items",function(id,n,x,a)
     local subtract=a.mode=="remove"
     item=item:lower()
     local ok,err
-    if subtract then ok,err=x:removeItem(item,amount) else ok,err=x:addItem(item,amount) end
+    if subtract then ok,err=mutate(id,x,"item.remove",item,amount) else ok,err=mutate(id,x,"item.add",item,amount) end
     if not ok then return failed(err) end
     log(id,subtract and "took items from" or "gave items to",label(n),amount.." x "..item)
     return true,"Done."
@@ -810,7 +873,7 @@ for k,permission in {items="rp.items",jobs="rp.job"} do
     route("rp."..k,permission,function(id) return data(catalog(id,k)) end)
 end
 character("rp.job","rp.job",function(id,n,x,a)
-    local ok,err=x:setJob(tostring(a.job or ""),math.floor(tonumber(a.grade) or 0))
+    local ok,err=mutate(id,x,"job.set",tostring(a.job or ""),math.floor(tonumber(a.grade) or 0))
     if not ok then return false,"Couldn't set the job ("..tostring(err)..")." end
     log(id,"set the job of",label(n),tostring(a.job).." "..tostring(a.grade))
     return true,"Job set."
@@ -845,7 +908,7 @@ route("server.bringall","server.bringall",function(id)
     for _,p in ipairs(online()) do
         if p.id==id or not higher(id,p.id) then continue end
         local x=X.getPlayer(p.id)
-        if x then remember(p.id) x:teleport(table.clone(point)) count+=1 end
+        if x then remember(p.id) mutate(id,x,"body.teleport",table.clone(point)) count+=1 end
     end
     log(id,"brought everyone",nil,count.." players")
     return true,"Brought "..count..(count==1 and " player." or " players.")
@@ -909,7 +972,7 @@ character("access.setRank","access.manage",function(id,n,x,a)
     local mine,wanted=level(id),rank(group)
     if wanted==0 then return false,"No such group." end
     if mine<1000 and (wanted>mine or not higher(id,n)) then return false,"You can give groups up to your own, to people below you." end
-    local ok,why=x:setGroup(group)
+    local ok,why=mutate(id,x,"group.set",group)
     if not ok then return failed(why) end
     if table.find(Config.serverAdminGroups or {},group) and not is_admin(n) then
         execute("admin add #"..n)
@@ -942,6 +1005,7 @@ end
 route("tools.toggle",nil,function(id,a)
     local k,on=a.tool,a.on==true
     if (k~="noclip" and k~="godmode") or not can(id,"tools."..k) then return false,"You can't use that." end
+    active[id]=is_admin(id) and "admin" or true
     if k=="godmode" then pcall(anticheat.exempt,id,on) end
     log(id,"turned "..(k=="godmode" and "god mode" or k)..(on and " on" or " off"))
     return tool(k,{on=on})
@@ -955,7 +1019,7 @@ route("tools.coords","tools.teleport",function(id,a)
     return tool("coords",{x=x,y=y,z=z})
 end)
 route("tools.back","tools.teleport",function(id)
-    if back(id) then return true,"Back where you were." end
+    if back(id,id) then return true,"Back where you were." end
     return false,"Nowhere to go back to."
 end)
 route("tools.myCoords","panel",function(id)

@@ -36,6 +36,8 @@ Config = {
 -- /licence). On the whole shop, or on one item. max: most at once.
 -- arsenal: a line of leonidamp_arsenal, on the shelf while that resource says the game has it. A line whose item no
 -- resource has registered isn't shown; it comes back when that resource starts.
+-- requires: a right of [discord.permissions] in server.toml needed to buy, such as "vip.shop". On the whole shop, or on
+-- one item. The same in vehicles.luau, on a category or a vehicle. What somebody has bought stays theirs.
 -- A shop's name is in Config.text, under `stock`.
 Config.stock = {
 	general = {

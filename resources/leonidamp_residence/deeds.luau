@@ -357,7 +357,8 @@ local function unsure(why: any): boolean return why == "timeout" or why == "fail
 
 -- Waits. Takes `amount` from them and makes `change` (statements), both or neither. True, or nil and why.
 -- "unsure": it is settled later, one way or the other, and `after` says so. `items`: {take, give}, in the same exchange.
-local function charge(citizenid: string, id: number, amount: number, reason: string, change, data, items: any)
+-- `may`: asked after the last wait before the money moves: why it can't be, or nil.
+local function charge(citizenid: string, id: number, amount: number, reason: string, change, data, items: any, may: any)
 	if engaged(citizenid) or (id ~= 0 and holding[id]) then return nil, "busy" end
 	local step = new_step("charge", id, citizenid, -amount, change, data)
 	step.working = true
@@ -370,6 +371,11 @@ local function charge(citizenid: string, id: number, amount: number, reason: str
 	if not write({ s_step(step) }) then
 		undo(step)
 		return answer(nil, "database")
+	end
+	local no = may and may()
+	if no then
+		undo(step)
+		return answer(nil, no)
 	end
 	local ok, why = exchange(step, reason, items)
 	if ok then
@@ -571,16 +577,25 @@ local function theirs(p, id: number)
 	return home
 end
 
+-- Whether a right from Discord keeps them from getting this home. The page shows a short reason; the whole one is told.
+local function barred(p, id: number, way: string): boolean
+	local rules = Config.requires or {}
+	local why = LM.discord.missing(p, rules[way]) or LM.discord.missing(p, (rules.homes or {})[id])
+	if why then LM.ui.notify(p, why, "error") end
+	return why ~= nil
+end
+
 function Homes.buy(p, id: number, expected: any)
 	local home, why = free(id)
 	if not home then return nil, why end
 	if home.price <= 0 then return nil, "not_for_sale" end
 	if home.price ~= expected then return nil, "price_changed" end
 	if not room_for(p.citizenid, false) then return nil, "too_many" end
+	if barred(p, id, "buy") then return nil, "no_right" end
 	return charge(p.citizenid, id, home.price, Homes.say("moneyBuy", { home = home.name }), {
 		s_owner(id, p.citizenid, p.fullname, home.price),
 		logged(p.citizenid, id, "bought", home.price),
-	}, { what = "buy", name = home.name })
+	}, { what = "buy", name = home.name }, nil, function() return if barred(p, id, "buy") then "no_right" else nil end)
 end
 
 local function rent_span(): number return math.max(1, math.floor(Config.rent.days * DAY)) end
@@ -597,11 +612,12 @@ function Homes.rent(p, id: number, expected: any)
 	if home.rent <= 0 then return nil, "not_for_rent" end
 	if home.rent ~= expected then return nil, "price_changed" end
 	if not room_for(p.citizenid, true) then return nil, "too_many" end
+	if barred(p, id, "rent") then return nil, "no_right" end
 	return charge(p.citizenid, id, home.rent, Homes.say("moneyRent", { home = home.name }), {
 		q([[UPDATE leonidamp_residence_homes SET owner = ?, owner_name = ?, worth = 0, rented = 1, rent_due = ?, paid_until = ?, late_since = 0
 			WHERE id = ?]], p.citizenid, p.fullname, home.rent, os.time() + rent_span(), id),
 		logged(p.citizenid, id, "rented", home.rent),
-	}, { what = "rent", name = home.name })
+	}, { what = "rent", name = home.name }, nil, function() return if barred(p, id, "rent") then "no_right" else nil end)
 end
 
 local function pay_rent(home, citizenid: string, n: number, what: string)
@@ -673,6 +689,7 @@ function Homes.mayDeal(seller, buyer, id: number, price: any)
 	if type(price) ~= "number" or not LM.sdk.int(price, 0, math.min(Config.resale, LIMITS.price)) then return nil, "bad_price" end
 	if buyer.citizenid == seller.citizenid then return nil, "no_person" end
 	if not room_for(buyer.citizenid, false) then return nil, "they_have_too_many" end
+	if barred(buyer, id, "buy") then return nil, "they_have_no_right" end
 	return true
 end
 -- The buyer has agreed, and both are beside each other: the caller's checks, right before this.
@@ -694,7 +711,8 @@ function Homes.deal(seller, buyer, id: number, price: number)
 		data.payout = owed.id
 		table.insert(change, s_step(owed))
 	end
-	return charge(buyer.citizenid, id, price, Homes.say("moneyBuy", { home = home.name }), change, data)
+	return charge(buyer.citizenid, id, price, Homes.say("moneyBuy", { home = home.name }), change, data, nil,
+		function() return if barred(buyer, id, "buy") then "they_have_no_right" else nil end)
 end
 
 ---------------------------------------------------------------------------

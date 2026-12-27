@@ -32,6 +32,7 @@ end
 
 local function buy(p, _, place, list, item: string, count: number)
 	if not there(p, place) then return Act.refuse(p, "unable") end
+	if not LM.discord.at(p, place) then return end
 	local ok, why = LM.inventory.buy(p, { { name = item, count = count, price = list.prices[item] } }, list.account or "cash", say("buyReason"))
 	if ok then return Act.good(p, "bought", { count = count, item = Text.item(item) }) end
 	if why == "not_enough_money" then return Act.refuse(p, "poor") end
@@ -79,6 +80,7 @@ end
 
 local function sell(p, _, place, list, name: string?, count: number?)
 	if not there(p, place) then return Act.refuse(p, "unable") end
+	if not LM.discord.at(p, place) then return end
 	local lines, takes = {}, {}
 	for _, line in goods(p, list) do
 		if not name or line.name == name then

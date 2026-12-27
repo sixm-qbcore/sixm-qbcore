@@ -1,0 +1,11 @@
+description = "Verified Discord identity, roles and admission"
+version = "1.0.0"
+autostart = true
+dependencies = ["leonidamp_core", "leonidamp_lib", "leonidamp_bridge"]
+server_scripts = [
+    "lm_compat.luau", "config.luau", "locales/en.luau", "locales/fr.luau",
+    "server/settings.luau", "server/rest.luau", "server/cache.luau", "server/roles.luau",
+    "server/gateway.luau", "server/permissions.luau", "server/audit.luau",
+    "server/exports.luau", "server/whitelist.luau", "server/commands.luau", "server/main.luau"
+]
+client_scripts = ["lm_compat.luau", "client/notify.luau"]

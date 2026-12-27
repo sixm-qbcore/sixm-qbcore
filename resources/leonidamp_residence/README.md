@@ -128,6 +128,7 @@ Edit `config.luau`, then run `restart leonidamp_residence`.
 | `account` | `"bank"` or `"cash"`: what is paid from and into |
 | `limits.own`, `limits.rent` | Homes one character may own and rent |
 | `keys` | People with a key of one home |
+| `requires` | Rights of `[discord.permissions]` in `server.toml` that a new owner or tenant needs: `buy`, `rent`, and `homes` for single homes by number. Whoever has a home keeps it without the right |
 | `sellBack` | The share of the first price that the city pays back. 0: it buys none |
 | `resale` | The most one player may ask another for a home. 0: they can't sell to each other |
 | `rent.days` | Days that one rent pays for |

@@ -76,6 +76,8 @@ for sex,source in Looks do
  end
  idx.preset=preset
 end
+-- Every piece of a part: {[hash] = true}.
+function Pieces.of(sex,key)return index[sex].valid[key] or {} end
 function Pieces.first(sex)return table.clone(index[sex].preset)end
 function Pieces.checked(sex,input,blocked,last)
  local result=Pieces.first(sex)

@@ -2,9 +2,12 @@ Desk={}
 local R=Rounds
 local function nearby(p,place)
     if not R.able(p) then p:notify(Say(R.able(p,true) and "getOut" or "unable"),"error") return false end
-    if p:isNear(place,6) then return true end
-    p:notify(Say("walkedAway"),"warning")
-    return false
+    if not p:isNear(place,6) then
+        p:notify(Say("walkedAway"),"warning")
+        return false
+    end
+    -- Also when the menu was brought up again or was open for long.
+    return LM.discord.at(p,place)
 end
 local function rate(job)
     local amount=job.bonus

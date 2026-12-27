@@ -414,7 +414,9 @@ local function show(p, wearer, on): string?
 	local source = p.source
 	views[source] = view -- before the core is asked: whoever shuts the bag must know of this one too
 	loads[view] = true
-	local done, ok, why = pcall(p.openStash, p, "backpacks:" .. on.id, { label = name_of(on.kind), slots = size.slots, maxWeight = size.maxWeight })
+	local guard = if p ~= wearer then select(2, pcall(call, "leonidamp_jobs", "guard", source)) else nil
+	local done, ok, why = pcall(p.openStash, p, "backpacks:" .. on.id, { label = name_of(on.kind), slots = size.slots, maxWeight = size.maxWeight,
+		guard = if type(guard) == "table" then guard else nil })
 	while done and why == "timeout" do
 		-- It may still open. The core answers this only when the bag is loaded, and by then it has.
 		local _, no = rpc("inventory.get", "backpacks:" .. on.id)
@@ -471,7 +473,8 @@ local function no_search(officer, target): string?
 			return nil
 		end
 	end
-	if officer.job.onDuty ~= true or not officer.job.type or not table.find(rule.police, officer.job.type) then
+	if officer.job.onDuty ~= true or not officer.job.type or not table.find(rule.police, officer.job.type)
+		or select(2, pcall(call, "leonidamp_jobs", "barred", officer.source)) == true then
 		return "notAllowed"
 	end
 	local a, b = feet(officer), player(target.source)

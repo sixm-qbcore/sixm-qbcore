@@ -33,6 +33,7 @@ Edit `config.luau` and run `restart leonidamp_shops`.
 | `accounts` | `"cash"`, `"bank"` |
 | `materials` | What `leonidamp_craftbench` works with is added to `hardware` when no shop sells it. On when the line is missing, as in a `config.luau` from before. `false` in the new file, which lists it |
 | `maxCount` | Most of one item per purchase. `max` on an item overrides it |
+| `requires`, on a shop, an item, a category or a vehicle | A right of `[discord.permissions]` in `server.toml` needed to buy it. What somebody has bought stays theirs |
 | `dealership.share`, `dealership.society` | By default `cardealer` receives 10% of each vehicle sale. Set `share` to 0 to disable payments |
 | `dealership.sale` | Someone on duty for that society can offer a vehicle to the person beside them, at the list price or with one of `margins` on top. The buyer picks how to pay, or refuses. The margin goes to the society. `false` turns it off |
 | `dealership.handOver` | `true` by default. Set to `false` to keep purchases in storage for collection at the garage |

@@ -84,7 +84,7 @@ local function contents(bin)
   if not ok or type(ammo)~="table"then continue end
   local able,usable=pcall(call,"leonidamp_arsenal","supported",ammo.item)
   if able and usable==true then
-   table.insert(list,{name=ammo.item,grade=item.grade,count=tonumber(rule.count) or 30,max=tonumber(rule.max) or 90})
+   table.insert(list,{name=ammo.item,grade=item.grade,requires=item.requires,count=tonumber(rule.count) or 30,max=tonumber(rule.max) or 90})
   end
  end
  return list
@@ -96,18 +96,28 @@ local function authorized(p,site,bin)
  elseif not p.job.onDuty then errorKey="offDuty"
  elseif p.metadata.cuffed or p.metadata.isDead then errorKey="unable"
  elseif not p:isNear(site,math.max(5,3+(tonumber(site.data.radius) or 0)))then errorKey="walkedAway"end
- if errorKey then p:notify(tr(errorKey),"error")end
- return not errorKey
+ if errorKey then p:notify(tr(errorKey),"error")return false end
+ local why=Jobs.missing(p,bin,site.data)
+ if why then p:notify(why,"error")end
+ return not why
 end
 local function distribute(p,site,bin,item)
  local qty=item.count or 1
  if p.job.grade.level<item.grade then return p:notify(tr("lowGrade"),"error")end
  if p:itemCount(item.name)+qty>item.max then return p:notify(tr("carryEnough"),"warning")end
+ local why=LM.discord.missing(p,item.requires)
+ if why then return p:notify(why,"error")end
  local wait=remaining(p,bin,item)
  if wait>0 then return p:notify(usedUp(wait),"warning")end
  if not loaded or not LM.events.cooldown(p.source,"armoury",1)then return p:notify(tr("slowDown"),"warning")end
  tally(p,bin,item,qty)
+ -- The database took its time: once more, and their share is as it was if they may not.
  if not authorized(p,site,bin)then return tally(p,bin,item,-qty)end
+ why=LM.discord.missing(p,item.requires)
+ if why then
+  p:notify(why,"error")
+  return tally(p,bin,item,-qty)
+ end
  local ok,err=p:addItem(item.name,qty)
  if not ok then
   if err~="timeout"then tally(p,bin,item,-qty)end -- after a timeout they may have it
@@ -129,9 +139,10 @@ LM.registry.registerPlaceType("armoury",{jobs=jobs,radius=2,label=function()retu
     local qty=p:itemCount(item.name)
     local low=p.job.grade.level<item.grade
     local rank=role and role.grades[1+item.grade]
-    local wait=low and 0 or remaining(p,bin,item)
+    local why=not low and LM.discord.missing(p,item.requires) or nil
+    local wait=(low or why) and 0 or remaining(p,bin,item)
     table.insert(rows,{value=item,label=Jobs.item(item.name),right=qty.." / "..item.max,
-     description=low and tr("fromGrade",{grade=rank and rank.label or item.grade}) or wait>0 and usedUp(wait) or nil,disabled=low or wait>0 or qty+(item.count or 1)>item.max})
+     description=low and tr("fromGrade",{grade=rank and rank.label or item.grade}) or why or wait>0 and usedUp(wait) or nil,disabled=low or why~=nil or wait>0 or qty+(item.count or 1)>item.max})
    end
    local choice=p:menu({items=rows,title=site.label,subtitle=tr("armouryHelp")})
    if not choice or not authorized(p,site,bin)then return end

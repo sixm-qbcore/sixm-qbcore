@@ -422,8 +422,13 @@ function Characters.setGroup(c, group: any)
 	Core.sessionsApi.staffChanged(c.userId, group)
 	for _, other in loaded do
 		if other.userId == c.userId then
-			other.group = group
-			Characters.update(other, "group")
+			local s = other.source and Core.sessions[other.source]
+			if s and s.character == other and Core.manualGroupChanged then
+				Core.manualGroupChanged(other.source, s)
+			else
+				other.group = group
+				Characters.update(other, "group")
+			end
 		end
 	end
 	return true

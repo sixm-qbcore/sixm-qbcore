@@ -9,6 +9,7 @@ local say = Body.say
 
 function Care.skilled(p): boolean
 	return p.job.type == Config.care.medic.type and p.job.onDuty == true
+		and select(2, pcall(call, "leonidamp_jobs", "barred", p.source)) ~= true
 end
 
 function Care.item(kind: string): string
@@ -168,6 +169,7 @@ local function work(p, other, kind: string, part: string?): boolean
 	if why then
 		return refuse(p, why, other, kind)
 	end
+	skilled = Care.skilled(p) -- a medic's right may have gone while they worked: then it is what anybody can do
 	local own = p == other
 	local paid, problem = pay(p, kind, if own then Rules.after(body.wounds, part, skilled) else nil)
 	if not paid then
@@ -186,7 +188,7 @@ local function work(p, other, kind: string, part: string?): boolean
 			Body.clear(other)
 		end
 	elseif still then
-		Rules.dress(body.wounds, part, skilled)
+		Rules.dress(body.wounds, part, if own then skilled else skilled and Care.skilled(p))
 		Body.changed(body)
 	end
 	if not still then

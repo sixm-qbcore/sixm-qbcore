@@ -45,7 +45,7 @@ local function materials(list: any)
 end
 
 -- A recipe as the rest works with it, or nil and why: "bad_id", "bad_bench", "bad_category", "bad_item", "bad_count",
--- "bad_seconds", "bad_needs", "bad_tool", "bad_limit", "bad_label".
+-- "bad_seconds", "bad_needs", "bad_tool", "bad_limit", "bad_label", "bad_requires".
 function Rules.recipe(spec: any, config)
 	if type(spec) ~= "table" or not plain(spec.id, 40) then return nil, "bad_id" end
 	local benches, list = {}, if type(spec.bench) == "table" then spec.bench else { spec.bench }
@@ -72,10 +72,11 @@ function Rules.recipe(spec: any, config)
 	if spec.perHour ~= nil and not whole(spec.perHour, 0, 1000) then return nil, "bad_limit" end
 	if spec.label ~= nil and (type(spec.label) ~= "string" or not utf8.len(spec.label) or utf8.len(spec.label) > 60
 		or not spec.label:match("%S") or spec.label:match("%c")) then return nil, "bad_label" end
+	if spec.requires ~= nil and (type(spec.requires) ~= "string" or #spec.requires > 64 or not spec.requires:match("%S")) then return nil, "bad_requires" end
 	return {
 		id = spec.id, benches = benches, category = spec.category, makes = spec.makes, mends = spec.mends, by = spec.by,
 		count = if spec.makes then spec.count or 1 else 1, seconds = spec.seconds, needs = needs, tool = tool,
-		perHour = spec.perHour or 0, label = spec.label,
+		perHour = spec.perHour or 0, label = spec.label, requires = spec.requires,
 	}
 end
 

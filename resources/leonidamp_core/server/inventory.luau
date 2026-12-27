@@ -1112,10 +1112,10 @@ function Inventory.show(source: number)
 end
 
 local opening = 0
-function Inventory.open(source: number, other, remote: boolean?, location)
+function Inventory.open(source: number, other, remote: boolean?, location, guard)
 	local s, character = session(source)
 	if not s then return nil, character end
-	local looking = { other = other, remote = remote == true }
+	local looking = { other = other, remote = remote == true, guard = guard }
 	if other then
 		local me = player(source)
 		if not me or not me.pos then return nil, "offline" end
@@ -1209,6 +1209,16 @@ net.on("leonidamp:inv:close", function(source)
 	Inventory.close(source, true)
 end)
 
+-- Whoever opened it for them may look again each time whether they still may.
+local function guarded(source: number, looking): boolean
+	local guard = looking.guard
+	return guard == nil or call(guard.resource, guard.export, source) == true
+end
+on("leonidamp:discord:permissionsChanged", function(source)
+	local s = Core.sessions[source]
+	if s and s.looking and not guarded(source, s.looking) then Inventory.close(source) end
+end)
+
 -- "player" or "other", for this player, as long as they stand where they opened it.
 local function side(s, source: number, which: any)
 	if which == "player" then
@@ -1219,6 +1229,11 @@ local function side(s, source: number, which: any)
 		return looking and Inventory.wornBag(source, s)
 	end
 	if which ~= "other" or not looking or not looking.other then
+		return nil
+	end
+	if not guarded(source, looking) then
+		Inventory.close(source)
+		Core.tell(source, "error.not_allowed", nil, "error")
 		return nil
 	end
 	if not within(source, looking) then

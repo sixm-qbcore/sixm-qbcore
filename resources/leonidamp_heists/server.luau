@@ -234,6 +234,8 @@ local function start(p, place, field, kind)
 	if police(p) then return no("isPolice") end
 	if not p:isNear(place, math.max(Config.entry, (place.radius or 0) + 3)) then return no("notHere") end
 	if not Rules.allowed(place, p) then return no("notHere") end
+	-- Here and not only at the key: the command and a gun pointed at somebody come this way too, also for a shop.
+	if not LM.discord.at(p, place) then return end
 	if not armed(p) then return no("notArmed", { guns = guns() }) end
 	local key = field .. ":" .. place.name
 	local r = active[key]
@@ -259,7 +261,8 @@ local function start(p, place, field, kind)
 	for _, other in LM.players.getPlayers() do
 		if police(other) then
 			if Heist.free(other) then officers += 1 end
-		elseif other ~= p and able(other) and not surrendered(other) and not elsewhere(other.source) and other:isNear(place, def.area) and Rules.allowed(place, other) and armed(other) then
+		elseif other ~= p and able(other) and not surrendered(other) and not elsewhere(other.source) and other:isNear(place, def.area) and Rules.allowed(place, other)
+			and not LM.discord.missing(other, place.data.requires) and armed(other) then
 			crew[other.source] = other
 			count += 1
 		end
@@ -315,7 +318,7 @@ local function work(p, r, spot)
 	while held and stays() and now() - began < step.ms / 1000 do
 		LM.events.wait(math.max(20, (step.ms / 1000 - (now() - began)) * 1000))
 	end
-	if held and stays() and not surrendered(p) then
+	if held and stays() and not surrendered(p) and LM.discord.at(p, r.place) then
 		-- Drawn once: what couldn't be written down is the same at the next try.
 		spot.loot = spot.loot or Rules.draw(step, math.random)
 		if Rules.empty(spot.loot) or Loot.give(p, spot.loot, r.place.label) then

@@ -10,6 +10,9 @@ Config = {
 	hireGrade = 0, -- the grade a new member starts at
 	pause = 1, -- seconds between two operations of the same boss
 	offerPause = 10, -- seconds between two job offers of the same boss
+	-- A right of [discord.permissions] in server.toml that somebody needs to be hired, by job. Nobody is dismissed for
+	-- losing it. { police = "job.police", ambulance = "job.ems" }
+	requires = {},
 }
 
 -- What players read. {words in braces} are filled in: keep them as they are.

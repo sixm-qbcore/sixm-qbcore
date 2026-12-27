@@ -159,7 +159,7 @@ local function nearest(list, at)
 	local best, least = nil, math.huge
 	for _, place in list do
 		local far = if at then LM.sdk.distance(at, place) else 0
-		if not place.data.job and not place.data.gang and far < least then best, least = place, far end
+		if not place.data.job and not place.data.gang and not place.data.requires and far < least then best, least = place, far end
 	end
 	return best
 end

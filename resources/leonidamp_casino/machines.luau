@@ -45,7 +45,7 @@ function S.view(t)
     return {bet=t.bet,line=t.line,stops=t.stops,phase=t.phase,win=t.win,round=t.round or 0}
 end
 local function play(t,id,n)
-    local ok,why=C.take(id,t.key,n)
+    local ok,why=C.take(id,t.key,n,t.place)
     if ok then
         t.stakes[id]=n
         local factor,index=G.slotPays(roll(t.stops),slot.pays)
@@ -56,7 +56,7 @@ local function play(t,id,n)
         T.deliver(prizes)
     else
         local p=LM.players.getPlayerByCitizenId(id)
-        if p then T.say(p,why or "failed") end
+        if p and why~="barred" then T.say(p,why or "failed") end
     end
     t.phase="open"
     T.show(t)

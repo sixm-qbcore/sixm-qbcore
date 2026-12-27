@@ -88,6 +88,7 @@ local function cast(p,spot,session)
     if not space(p) then return notice(p,"pocketsFull","error") end
     if not waitForCatch(p,spot,session) then return end
     if not LM.inventory.hasItem(p,Config.rod) then return notice(p,"needRod","error") end
+    if not LM.discord.at(p,spot) then return end
     if not window or window.ends<=now() then
         window={used=0,ends=now()+3600}
         attempts[p.citizenid]=window
@@ -196,6 +197,7 @@ local function market(p,spot)
         if not chosen then return end
         if not nearby(p,spot) then return notice(p,"walkedAway","warning") end
         if p.metadata.cuffed or p.metadata.isDead then return notice(p,"unable","error") end
+        if not LM.discord.at(p,spot) then return end
         local sale,value=basket(p,chosen)
         if not LM.events.cooldown(p.source,"sell",1) then notice(p,"slowDown","warning")
         elseif value<row.worth then notice(p,"lower","warning")

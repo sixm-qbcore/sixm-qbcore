@@ -127,7 +127,9 @@ if type(noclip)=="table" and type(noclip.set_speeds)=="function" then
     if not ok then print("noclip.luau: "..tostring(why)) end
 end
 signal("revoked",function()
+    local cancelled=pending
     pending={}
+    for _,reply in cancelled do pcall(reply,fail("Access changed.")) end
     if visible then dismiss() end
     if flags.noclip then noclip.set(false) end
     if flags.godmode then ped.set(nil) end

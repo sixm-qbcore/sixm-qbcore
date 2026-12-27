@@ -224,6 +224,7 @@ end
 local function law(p): boolean
 	local job = LM.sdk.shared.jobs[p.job.name]
 	return p.job.onDuty == true and p.job.grade.level >= Config.lawmen.grade and job ~= nil and table.find(Config.lawmen.types, job.type) ~= nil
+		and select(2, pcall(call, "leonidamp_jobs", "barred", p.source)) ~= true
 end
 
 local function staff(p): boolean return p:can("command.greenhouse") end

@@ -2,6 +2,8 @@
 -- `model` is the vehicle's 64-bit hash in hexadecimal. `id` is what a dealership's
 -- `category` setting names, to sell that category only; its name for players is in
 -- Config.text, under `categories`.
+-- requires = "vip.vehicles", on a category or on one vehicle: only for people with that right of [discord.permissions] in
+-- server.toml. Whoever bought it keeps it when they lose the right.
 --
 -- The models and their hashes come from Kerosene's vehicle list
 -- (github.com/ACDevkit/Kerosene), MIT licence.

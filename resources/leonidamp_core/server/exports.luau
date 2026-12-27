@@ -70,6 +70,9 @@ provide("getItemCount", function(source, name)
 end)
 
 provide("hasPermission", function(source, permission)
+	local s = Core.sessions[source]
+	if s and Core.recheckStaff then Core.recheckStaff(source, s) end
+	if s and s.discordRank and permission == "command.setgroup" and not is_admin(source) then return false end
 	local p = type(permission) == "string" and LeonidaMP.getPlayer(source)
 	return p ~= nil and p ~= false and p:can(permission)
 end)

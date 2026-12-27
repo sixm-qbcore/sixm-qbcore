@@ -28,7 +28,7 @@ local function session(p,place)
             if not LM.character.isNear(p,place,radius) then issue="walkedAway" end
         end
         if issue and not quiet then alert(p,issue,"warning") end
-        return issue==nil
+        return issue==nil and LM.discord.at(p,place,quiet)
     end
     local function pick(title,subtitle,items)
         local selected,row=LM.ui.menu(p,{items=items,title=title,subtitle=subtitle})
@@ -133,14 +133,23 @@ local function session(p,place)
             alert(p,"tooFar","error",who)
             return false
         end
-        if not close() or not rate("offer",Config.offerPause) then return end
+        -- The boss reads whom it is about, the other one what to do.
+        local function barred()
+            local requires=(Config.requires or {})[key]
+            local why=LM.discord.missing(target,requires)
+            if not why then return false end
+            LM.ui.notify(p,LM.discord.missing(target,requires,target.fullname) or why,"error")
+            LM.ui.notify(target,why,"warning")
+            return true
+        end
+        if not close() or not rate("offer",Config.offerPause) or barred() then return end
         local grade=company().grades[Config.hireGrade+1]
         local group={company=company().label}
         alert(p,"offerSent","info",who)
         local answer=LM.ui.confirm(target,word("offerTitle",group),word("offer",{name=p.fullname,grade=grade.label}))
         if not valid() then return end
         if not answer then return alert(p,"refused","warning",who) end
-        if not close() or target.job.name==key then return end
+        if not close() or target.job.name==key or barred() then return end
         local hired,problem=LM.roles.setJob(target,key,grade.level)
         if not hired then return denied(p,problem) end
         alert(p,"hired","success",who)
@@ -172,6 +181,9 @@ local function session(p,place)
         else return end
     end
 end
+-- call("leonidamp_society","needs",job): the right from Discord that whoever comes into this job needs, or nil. For others who
+-- give one away: the casino sells its company.
+provide("needs",function(job) return (Config.requires or {})[job] end)
 LM.registry.registerPlaceType("office",{
     jobs=true,radius=2,fields={job="whose office it is (else any boss's, for their own company)"},
     label=function()return word("office")end,prompt=function()return word("officePrompt")end

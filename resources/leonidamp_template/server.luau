@@ -19,6 +19,8 @@ local function purchase(actor, stand)
     if not LM.character.isNear(actor, stand, Config.reach) then
         return reject(actor, nil, "tooFar")
     end
+    -- `requires` of the place, once more: the question was open for a while.
+    if not LM.discord.at(actor, stand) then return end
     local basket = {{name="flyer", price=Config.price, count=1}}
     local paid, reason = LM.inventory.buy(actor, basket, "cash", message("item"))
     if not paid then return reject(actor, reason) end

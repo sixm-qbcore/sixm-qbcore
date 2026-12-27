@@ -4,6 +4,7 @@
 
 local CHANNEL = "leonidamp_craftbench:"
 local say = Text.say
+Config.text.en.noRight = Config.text.en.noRight or "{why}" -- a text.luau from before
 local ready = {} -- player number -> true: their game has the page
 local sessions = {} -- citizen id, with "/hands" for what is made without a bench -> {p, bench, recipes, queue, open, ...}
 local places = {} -- place id -> place, as the core has them
@@ -38,20 +39,23 @@ end
 -- A bench of the map has a number; one that another resource opened has none or a name.
 local function on_map(bench): boolean return type(bench.id) == "number" end
 
--- What keeps this person from working at the bench now: a text, or nil.
-local function hindered(p, bench): string?
+-- What keeps this person from working at the bench now: a text and its values, or nil.
+local function hindered(p, bench): (string?, any)
 	if not p.source or LM.players.getPlayer(p.source) ~= p then return "left" end
 	if on_map(bench) and not places[bench.id] then return "left" end
 	local at = where(p)
 	if bench.kind ~= "hands" and (not at or LeonidaMP.distance(at.pos, bench) > bench.reach + 1) then return "left" end -- the position is a moment old
 	if not able(p) then return "unable" end
-	return if member(p, bench) then nil else "notYours"
+	if not member(p, bench) then return "notYours" end
+	local why = LM.discord.missing(p, bench.requires) or LM.discord.missing(p, Config.benches[bench.kind].requires)
+	if why then return "noRight", { why = why } end
+	return nil
 end
 
 local function bench_of(place)
 	return {
 		id = place.id, kind = place.data.bench or "workshop", x = place.x, y = place.y, z = place.z,
-		job = place.data.job, gang = place.data.gang, label = place.label,
+		job = place.data.job, gang = place.data.gang, requires = place.data.requires, label = place.label,
 		reach = math.max(Config.reach, tonumber(place.data.radius) or 0),
 	}
 end
@@ -206,6 +210,8 @@ end
 -- What keeps the next piece from being made: a text and its values, or nil.
 local function stopped_by(s, recipe, pockets, book): (string?, any)
 	if not Recipes.usable(recipe, s.bench.kind) then return "gone" end
+	local lacks = LM.discord.missing(s.p, recipe.requires)
+	if lacks then return "noRight", { why = lacks } end
 	if #book.shelf >= Config.shelf then return "shelfFull" end
 	local left, again = Rules.allowance(recipe, book, os.time())
 	if left == 0 then return "limit", { minutes = math.ceil(again / 60) } end
@@ -270,10 +276,10 @@ local function labour(s, entry): boolean
 	LM.events.thread(refresh, s)
 	while true do
 		if s.over or s.queue[1] ~= entry then return false end
-		local why = hindered(s.p, s.bench)
+		local why, values = hindered(s.p, s.bench)
 		if why then
 			s.open = false -- a page can't stay without its bench: they read it as a notice
-			halt(s, "warning", why)
+			halt(s, "warning", why, values)
 			return false
 		end
 		if now() >= over then return true end
@@ -329,6 +335,8 @@ function ACTIONS.make(s, id, amount)
 	local recipe = Recipes.get(id)
 	local count = LM.sdk.int(amount, 1, Config.queue)
 	if not recipe or not count or not table.find(s.recipes, recipe) then return end
+	local lacks = LM.discord.missing(s.p, recipe.requires)
+	if lacks then return tell(s, "warning", "noRight", { why = lacks }) end
 	local waiting = 0
 	for _, entry in s.queue do waiting += entry.left end
 	if waiting + count > Config.queue then return tell(s, "warning", "queueFull", { count = Config.queue }) end
@@ -381,10 +389,11 @@ end
 local function act(s, action: string, a, b): boolean
 	local run = ACTIONS[action]
 	if not s.open or s.acting or not run then return false end
-	local why = hindered(s.p, s.bench)
-	if why and action ~= "close" then
+	local why, values = hindered(s.p, s.bench)
+	-- What is finished is theirs, whatever they may still make.
+	if why and action ~= "close" and not (why == "noRight" and action == "take") then
 		finish(s)
-		LM.ui.notify(s.p, say(why), "warning")
+		LM.ui.notify(s.p, say(why, values), "warning")
 		return false
 	end
 	s.acting = true
@@ -532,14 +541,19 @@ end
 
 -- Waits. The player is told when it can't be.
 function open(p, bench)
-	local function refuse(name: string) LM.ui.notify(p, say(name), "warning") end
+	local function refuse(name: string, values) LM.ui.notify(p, say(name, values), "warning") end
 	if not Config.benches[bench.kind] or bench.kind == "hands" then
 		print(`the bench "{bench.label or bench.kind}": config.luau has no kind "{bench.kind}"`)
 		return refuse("closed")
 	end
 	if on_map(bench) and not places[bench.id] then survey() end
-	local why = hindered(p, bench)
-	if why then return refuse(if why == "left" then "tooFar" else why) end
+	local why, values = hindered(p, bench)
+	if why then
+		refuse(if why == "left" then "tooFar" else why, values)
+		local book = why == "noRight" and Book.of(p)
+		if book and #book.shelf > 0 then ACTIONS.take({ p = p }) end -- only that: no page, no work
+		return
+	end
 	local s = sessions[p.citizenid]
 	if s and s.p == p and not s.menu and s.bench.id == bench.id and s.bench.kind == bench.kind and LeonidaMP.distance(s.bench, bench) < 0.5 then
 		s.open, s.told = true, nil
@@ -576,7 +590,7 @@ LM.registry.registerPlaceType("craftbench", {
 	label = function() return say("place") end, prompt = function() return say("prompt") end,
 	description = function() return say("placeHelp") end,
 	fields = { bench = Config.text.en.field .. table.concat(kinds, ", ") },
-}, function(p, place) open(p, bench_of(place)) end)
+}, function(p, place) open(p, bench_of(place)) end, true) -- it asks for `requires` by itself: see `open`
 
 LM.lifecycle.every(1000, function()
 	for _, s in table.clone(sessions) do
@@ -666,7 +680,7 @@ provide("recipes", function(source)
 	local out, seen = {}, {}
 	for _, kind in { "hands", table.unpack(kinds) } do
 		if not Config.benches[kind] then continue end
-		if p and not member(p, { kind = kind }) then continue end
+		if p and (not member(p, { kind = kind }) or LM.discord.missing(p, Config.benches[kind].requires)) then continue end
 		for _, recipe in Recipes.at(kind) do
 			if seen[recipe.id] then
 				table.insert(seen[recipe.id].benches, kind)

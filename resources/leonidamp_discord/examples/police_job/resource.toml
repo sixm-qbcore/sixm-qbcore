@@ -1,0 +1,6 @@
+autostart = false
+description = "Example: the police hires only people with a Discord role"
+version = "1.0.0"
+dependencies = ["leonidamp_core", "leonidamp_lib", "leonidamp_bridge"]
+# Copy the first two from resources/leonidamp_template.
+server_scripts = ["leonidamp.luau", "lm_compat.luau", "server.luau"]

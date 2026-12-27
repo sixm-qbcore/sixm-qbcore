@@ -94,7 +94,7 @@ local function validate(task)
     elseif place and not LM.character.isNear(p,place,math.max(Config.reach,3+(tonumber(place.data.radius) or 0))) then
         reason="walkedAway"
     end
-    if not reason then return true end
+    if not reason then return LM.discord.at(p,place) end
     send(p,reason)
     return false
 end

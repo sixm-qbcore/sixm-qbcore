@@ -36,3 +36,4 @@ Settings are given with the number it answers: `/place set <number> job police`.
 | `jobless` | The job of someone dismissed |
 | `hireGrade` | The grade a new member starts at |
 | `pause`, `offerPause` | Seconds between two operations, and between two job offers |
+| `requires` | A right of `[discord.permissions]` in `server.toml` that somebody needs to be hired, by job |

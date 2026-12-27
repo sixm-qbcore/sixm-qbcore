@@ -248,7 +248,12 @@ Methods["inventory.openStash"] = function(_, source, id, options)
 	if inv.owner and not inv.owner.source then
 		return nil, "offline" -- nobody goes through the pockets of someone who isn't there
 	end
-	return Core.inventory.open(source, inv)
+	-- guard = {resource, export}: asked with the player's number before every transfer. Anything but true shuts it.
+	local guard = options.guard
+	if guard ~= nil and (type(guard) ~= "table" or type(guard.resource) ~= "string" or type(guard.export) ~= "string") then
+		return nil, "failed"
+	end
+	return Core.inventory.open(source, inv, nil, nil, guard)
 end
 
 -- Goods for money. The goods are known to fit before the money moves, and both

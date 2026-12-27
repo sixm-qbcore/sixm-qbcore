@@ -22,6 +22,7 @@ Use the following settings to control access and vehicle direction.
 |---|---|
 | `job` | Only for people with this job |
 | `grade` | Minimum grade for the specified job |
+| `requires` | Only for people with this right of `[discord.permissions]` in `server.toml`. Vehicles in a garage somebody may not enter any more come out at every other one |
 | `heading` | Facing at a `vehiclespawn` in degrees (0 north, 90 west) |
 
 A vehicle is stored under the garage's **short name**. Renaming the map label keeps this link.

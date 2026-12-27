@@ -17,6 +17,8 @@ Config = {
 -- open = true: anyone takes it, at `grade` (0 unless given), as long as nobody is its boss. When someone
 -- gets a grade with `isBoss`, the job is theirs: one applies, as for the others, until they leave.
 -- about: what players read under it, or a table by language.
+-- requires: a right of [discord.permissions] in server.toml, needed to apply and to start, such as "job.police".
+-- Without it as today. Whoever has the job keeps it when they lose the right.
 Config.jobs = {
 	{ name = "fisher", open = true, about = { en = "Catch fish and sell them at the market", fr = "Pêcher et vendre au marché" } },
 	{ name = "courier", open = true, about = { en = "Take parcels from the depot to their doors", fr = "Porter les colis du dépôt à leur adresse" } },

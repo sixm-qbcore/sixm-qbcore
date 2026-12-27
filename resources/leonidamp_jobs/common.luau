@@ -14,7 +14,14 @@ function Jobs.why(err)
 end
 function Jobs.here(p)return p.source~=nil and LM.players.getPlayer(p.source)==p end
 function Jobs.close(p,t)return table.find(LM.players.nearbyPlayers(p.source,cfg.reach),t)~=nil end
-function Jobs.can(p,role,level,target)
+-- The words for a right from Discord they lack, or nil: that of their job, and that of each entry given.
+function Jobs.missing(p,...)
+ local why=LM.discord.missing(p,(cfg.requires or {})[p.job.name])
+ for _,entry in {...}do why=why or LM.discord.missing(p,entry.requires)end
+ return why
+end
+-- free: it only lets somebody go, which nobody is kept from.
+function Jobs.can(p,role,level,target,free)
  if not Jobs.here(p)then return false end
  local j=p.job
  local denial
@@ -24,6 +31,8 @@ function Jobs.can(p,role,level,target)
  elseif p.metadata.cuffed or p.metadata.isDead then denial="unable"
  elseif target and p~=target and not Jobs.close(p,target)then denial="tooFar"end
  if denial then p:notify(Jobs.say(denial),"error")return false end
+ local why=not free and Jobs.missing(p)
+ if why then p:notify(why,"error")return false end
  return true
 end
 local reservations={}

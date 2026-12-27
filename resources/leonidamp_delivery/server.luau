@@ -42,7 +42,7 @@ local function eligible(p)
 end
 local function depotCheck(p,d)
  if not eligible(p) then p:notify(msg("unable"),"error")
- elseif p:isNear(d,math.max(5,3+(tonumber(d.data.radius) or 0))) then return true
+ elseif p:isNear(d,math.max(5,3+(tonumber(d.data.radius) or 0))) then return LM.discord.at(p,d)
  else p:notify(msg("walkedAway"),"warning") end
  return false
 end
@@ -179,12 +179,13 @@ local function itinerary(d)
  end
  return chosen
 end
-local function purchase(p,r,size)
+local function purchase(p,d,r,size)
  local bundle={{name="parcel",metadata={round=r.id},price=r.deposit,count=size}}
  local success,reason
  for _,wallet in cfg.accounts do
   r.account=wallet
   success,reason=p:setMeta(slot,r)
+  if success and not LM.discord.at(p,d) then p:setMeta(slot,false) return false end
   if success then success,reason=p:buy(bundle,wallet,msg("depositReason"))end
   if success or reason~="not_enough_money" then break end
  end
@@ -215,7 +216,7 @@ local function dispatch(p,d)
  while #stops>size do table.remove(stops) end
  local ts=os.time()
  local r={from=point(d),stops=stops,at=ts,till=ts+60*cfg.minutes,deposit=cfg.deposit,id=string.format("%x%06x",ts,math.random(0,16777215))}
- if not purchase(p,r,size) then return end
+ if not purchase(p,d,r,size) then return end
  if not used or used.untilTime<=now() then used={untilTime=now()+3600,n=0} quota[id]=used end
  used.n+=1
  if not p.source then return end

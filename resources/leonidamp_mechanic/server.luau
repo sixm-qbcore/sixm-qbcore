@@ -607,7 +607,7 @@ local function begin(m,p,place,object)
     end
     if not p.source then return end
     local status,details=request(p.source,{what="read"})
-    if not present(p) or not duty(m,place) then return end
+    if not present(p) or not duty(m,place) or not LM.discord.at(m,place) then return end
     if status~="ok" or type(details)~="table" then return m:notify(say(status=="ok" and "cant" or status),"warning") end
     local d=occupants(object)
     if not d or d.id~=p.source or not bay(d,place) then return m:notify(say("empty"),"warning") end
@@ -689,7 +689,7 @@ listen("do",function(src,id,action,a,b)
         if action=="withdraw" and j.client~=m then j.quote=nil update(j) end
         return
     end
-    if not duty(m,j.place) then return end
+    if not duty(m,j.place) or not LM.discord.at(m,j.place) then return end
     if action=="pick" then return pick(j,a,b) end
     if action=="quote" then return E.thread(quote,j) end
     if action=="repair" then j.repair=a==true and j.repairPrice>0

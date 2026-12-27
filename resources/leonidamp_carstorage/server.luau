@@ -264,7 +264,8 @@ local function allowed(p, object_: number, v): boolean
 	if Config.staff ~= "" and p:can(Config.staff) then
 		return true
 	end
-	if p.job.onDuty == true and p.job.type ~= nil and table.find(Config.police, p.job.type) then
+	if p.job.onDuty == true and p.job.type ~= nil and table.find(Config.police, p.job.type)
+		and select(2, pcall(call, "leonidamp_jobs", "barred", p.source)) ~= true then
 		return true
 	end
 	local called, has, word, owner = pcall(call, "leonidamp_keys", "hasKey", p.source, object_)

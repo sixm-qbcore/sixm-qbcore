@@ -47,6 +47,18 @@ local ACCOUNT = { name = "account", type = "string", help = "cash, bank or dirty
 Core.staff = {}
 
 local function staff(name: string, help: string, args, fn)
+	local action = fn
+	fn = function(ctx, args)
+		if not ctx.isConsole and not is_admin(ctx.source) then
+			local s = Core.sessions[ctx.source]
+			if s and Core.recheckStaff then Core.recheckStaff(ctx.source, s) end
+			if not s or not s.character or not ctx.player or ctx.player.source ~= ctx.source
+				or ctx.player.group ~= s.character.group or not ctx.player:can("command." .. name) then
+				return ctx.reply(L("error.not_allowed"))
+			end
+		end
+		return action(ctx, args)
+	end
 	Core.staff[name] = fn
 	-- Keep the menu action and command.kill permission when stock /kill is available.
 	local command = if name == "kill" and not Config.legacyKill then "rpkill" else name
@@ -563,7 +575,7 @@ end)
 
 staff("startspot", "Players choosing a character stand where you stand, facing your way", {}, function(ctx)
 	if not ctx.isConsole then
-		spot_asked[ctx.source] = { player = ctx.player, expires = now() + 10 }
+		spot_asked[ctx.source] = { player = ctx.player, expires = now() + 10, epoch = Core.sessions[ctx.source].staffEpoch }
 		net.emit(ctx.source, "leonidamp:body:askHeading")
 	end
 end)
@@ -575,7 +587,9 @@ net.on("leonidamp:body:heading", function(source, heading)
 	local at = p and Core.point(p.pos)
 	local me = LeonidaMP.getPlayer(source)
 	heading = tonumber(heading)
-	if not request or now() > request.expires or not at or not me or me ~= request.player or not me:can("command.startspot") then
+	local s = Core.sessions[source]
+	if s and Core.recheckStaff then Core.recheckStaff(source, s) end
+	if not request or not s or request.epoch ~= s.staffEpoch or now() > request.expires or not at or not me or me ~= request.player or not me:can("command.startspot") then
 		return
 	end
 	if not heading or heading ~= heading or math.abs(heading) > 720 then
@@ -682,6 +696,11 @@ LeonidaMP.registerCommand("place", {
 }, function(ctx, a)
 	if not Core.ready then
 		return
+	end
+	if not ctx.isConsole and not is_admin(ctx.source) then
+		local s = Core.sessions[ctx.source]
+		if s and Core.recheckStaff then Core.recheckStaff(ctx.source, s) end
+		if not s or not s.character or not ctx.player or not ctx.player:can("command.place") then return end
 	end
 	if not a.action and ctx.player then
 		return Core.admin.places(ctx.player)

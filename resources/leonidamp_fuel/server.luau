@@ -203,7 +203,7 @@ end
 local function at(p,place)
     if not able(p) then warnUser(p,"unable") return false end
     local limit=math.max(Config.pump.reach,3+(tonumber(place.data.radius) or 0))
-    if LM.character.isNear(p,place,limit) then return true end
+    if LM.character.isNear(p,place,limit) then return LM.discord.at(p,place) end
     warnUser(p,"walkedAway")
     return false
 end

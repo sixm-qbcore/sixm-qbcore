@@ -19,9 +19,12 @@ local function valid(p,place,quiet)
         return false
     end
     local limit=math.max(Config.reach,3+(tonumber(place.data.radius) or 0))
-    if LM.character.isNear(p,place,limit) then return true end
-    if not quiet then LM.ui.notify(p,text("walkedAway"),"warning") end
-    return false
+    if not LM.character.isNear(p,place,limit) then
+        if not quiet then LM.ui.notify(p,text("walkedAway"),"warning") end
+        return false
+    end
+    -- Not only at the key: an offer of a dealer is opened with a command.
+    return LM.discord.at(p,place,quiet)
 end
 local function checkout(p,place)
     if not valid(p,place) then return false end
@@ -44,9 +47,11 @@ Shop=table.freeze({say=text,name=name,valid=valid,checkout=checkout,browse=brows
 
 local function restriction(p,stock,line)
     local needed=line.licence or stock.licence
-    if not needed then return nil end
+    if not needed then return LM.discord.missing(p,stock.requires) or LM.discord.missing(p,line.requires) end
     local licences=LM.character.getMeta(p,"licences")
-    if type(licences)=="table" and licences[needed] then return nil end
+    if type(licences)=="table" and licences[needed] then
+        return LM.discord.missing(p,stock.requires) or LM.discord.missing(p,line.requires)
+    end
     return text("needsLicence",{licence=name("licences",needed)})
 end
 -- The item of a line, or nil while it isn't on the shelf. A weapon the game here can't give is never sold.

@@ -88,7 +88,7 @@ local function assist(p,t,enter)
  end
  local function check()
   if p==t then p:notify(tr("notYourself"),"error")return false end
-  if not Jobs.can(p,role,cfg.grade) or not Jobs.here(t)then return false end
+  if not Jobs.can(p,role,cfg.grade,nil,not enter) or not Jobs.here(t)then return false end
   local current=vehicle(t)
   if enter then
    if current then return warn("inVehicle")end

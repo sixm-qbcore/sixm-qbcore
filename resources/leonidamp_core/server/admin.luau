@@ -4,7 +4,24 @@
 local Admin = {}
 Core.admin = Admin
 
+-- A reply submitted after losing access cannot revive a previous menu,
+-- even if the same rank is granted again before the reply arrives.
+local function question(p, kind, ...)
+	local id = p.source
+	local s = id and Core.sessions[id]
+	if not s then return nil end
+	local epoch = s.staffEpoch
+	local result = table.pack(p[kind](p, ...))
+	if Core.sessions[id] ~= s or p.source ~= id then return nil end
+	if Core.recheckStaff then Core.recheckStaff(id, s) end
+	if s.staffEpoch ~= epoch then return nil end
+	return table.unpack(result, 1, result.n)
+end
+
 local function may(p, name: string): boolean
+	local s = p.source and Core.sessions[p.source]
+	if s and Core.recheckStaff then Core.recheckStaff(p.source, s) end
+	if s and s.discordRank and name == "setgroup" and not is_admin(p.source) then return false end
 	return p.source ~= nil and p:can("command." .. name)
 end
 
@@ -46,7 +63,7 @@ local function loop(p, title: string, lines, subtitle, access: string?)
 		for i, line in list do
 			items[i] = { label = line.label, description = line.description, right = line.right, icon = line.icon, blip = line.blip, value = i }
 		end
-		local choice = p:menu({ title = title, subtitle = type(subtitle) == "function" and subtitle() or subtitle, items = items, at = at })
+		local choice = question(p, "menu", { title = title, subtitle = type(subtitle) == "function" and subtitle() or subtitle, items = items, at = at })
 		at = choice or 1
 		local line = choice and list[choice]
 		if not line or not may(p, permission) then
@@ -60,12 +77,12 @@ end
 
 -- One thing out of a list: its value, or nil.
 local function pick(p, title: string, items)
-	local choice = p:menu({ title = title, items = items })
+	local choice = question(p, "menu", { title = title, items = items })
 	return choice or nil
 end
 
 local function ask(p, title: string, field)
-	local form = p:input({ title = title, fields = { field } })
+	local form = question(p, "input", { title = title, fields = { field } })
 	return form and form[field.name]
 end
 
@@ -138,7 +155,7 @@ local function kick_player(p, them)
 		return p:notify(L("error.not_allowed"), "error")
 	end
 	local target, name = them.source, them.fullname
-	local form = p:input({
+	local form = question(p, "input", {
 		title = L("admin.kick"),
 		text = name,
 		fields = { { name = "reason", label = L("admin.kick_reason"), type = "text", max = 120 } },
@@ -235,7 +252,7 @@ local function moneyMenu(p, them, act)
 							name = them.fullname, account = L("admin.account_" .. account),
 							before = LeonidaMP.money(before), after = LeonidaMP.money(n),
 						})
-						if not p:confirm(title, text) then
+						if not question(p, "confirm", title, text) then
 							return
 						end
 						if current(them) ~= c or c.money[account] ~= before then
@@ -297,7 +314,7 @@ local function pocketsMenu(p, them, act)
 			table.insert(lines, { label = L("admin.clearinventory"), icon = "trash", run = function()
 				-- The SDK replaces the totals table on every inventory change.
 				local items = them.items
-				if not p:confirm(L("admin.clearinventory"), L("admin.clear_sure", { name = them.fullname })) then
+				if not question(p, "confirm", L("admin.clearinventory"), L("admin.clear_sure", { name = them.fullname })) then
 					return
 				end
 				if them.items ~= items then
@@ -552,7 +569,7 @@ local function vehicles(p)
 				if not vehicle then
 					return p:notify(L("error." .. why), "error")
 				end
-				if p:confirm(title, L("admin.delete_sure", { number = n, model = vehicle.label, plate = vehicle.plate })) then
+				if question(p, "confirm", title, L("admin.delete_sure", { number = n, model = vehicle.label, plate = vehicle.plate })) then
 					run(p, "deletevehicle", { number = n, expected = vehicle })
 				end
 			end })
@@ -763,9 +780,12 @@ end
 
 -- Which way they look: only their own game knows. Waits; 0 without an answer.
 local waiting = {}
-local function heading_of(p): number
+local function heading_of(p): number?
 	local source = p.source
-	return LeonidaMP.await(function(resolve)
+	local s = source and Core.sessions[source]
+	if not s then return nil end
+	local epoch = s.staffEpoch
+	local heading = LeonidaMP.await(function(resolve)
 		local id = tostring(now()) .. "-" .. source
 		waiting[source] = { id = id, resolve = resolve }
 		net.emit(source, "leonidamp:body:heading", id)
@@ -776,6 +796,8 @@ local function heading_of(p): number
 			end
 		end)
 	end)
+	if Core.sessions[source] ~= s or s.staffEpoch ~= epoch then return nil end
+	return heading
 end
 net.on("leonidamp:heading", function(source, id, heading)
 	local w = waiting[source]
@@ -947,7 +969,7 @@ local function copy_here(p, place)
 		return nil
 	end
 	local heading = heading_of(p)
-	if not p.source or not may(p, "place") then
+	if not heading or not p.source or not may(p, "place") then
 		return nil
 	end
 	local data = json.decode(json.encode(place.data))
@@ -1019,7 +1041,7 @@ local function one_place(p, id: number)
 				if not place then
 					return "close"
 				end
-				local form = p:input({ title = place.label, fields = { { name = "label", label = L("admin.place_label"), type = "text", max = 32, default = place.label } } })
+				local form = question(p, "input", { title = place.label, fields = { { name = "label", label = L("admin.place_label"), type = "text", max = 32, default = place.label } } })
 				if form and may(p, "place") then
 					-- The type's own name, kept as it came, stays in whatever language the server has.
 					local text = type(form.label) == "string" and LeonidaMP.trim(form.label) or ""
@@ -1034,7 +1056,7 @@ local function one_place(p, id: number)
 					return "close"
 				end
 				local fields = place_fields(place.type, place)
-				local form = p:input({ title = place.label, fields = fields })
+				local form = question(p, "input", { title = place.label, fields = fields })
 				if form and may(p, "place") then
 					local ok, why = Core.places.change(id, nil, form.label)
 					settle(p, id, fields, form)
@@ -1046,7 +1068,7 @@ local function one_place(p, id: number)
 				local at = may(p, "place") and p:position()
 				if at then
 					local heading = heading_of(p)
-					if not may(p, "place") then return end
+					if not heading or not may(p, "place") then return end
 					local ok, why = Core.places.change(id, at, nil)
 					if ok then
 						ok, why = Core.places.turn(id, heading)
@@ -1076,7 +1098,7 @@ local function one_place(p, id: number)
 						return nil
 					end
 					local heading = heading_of(p)
-					if not may(p, "place") then return end
+					if not heading or not may(p, "place") then return end
 					local ok, why = Core.places.setData(id, "pedAt", { x = at.x, y = at.y, z = at.z, heading = heading })
 					-- Nobody stood there: someone does now, chosen at random.
 					local t = Core.places.types[place.type]
@@ -1107,7 +1129,7 @@ local function one_place(p, id: number)
 						return "close"
 					end
 					local fields = marker_fields(place.data)
-					local form = p:input({ title = place.label, fields = fields })
+					local form = question(p, "input", { title = place.label, fields = fields })
 					if form and may(p, "place") then
 						settle(p, id, fields, form)
 						tell(true, nil, "marker")
@@ -1116,7 +1138,7 @@ local function one_place(p, id: number)
 				end })
 			end
 			table.insert(lines, { label = L("admin.place_remove"), run = function()
-				if p:confirm(L("admin.place_remove"), `{first.label} ({first.type} {first.name})`) and may(p, "place") then
+				if question(p, "confirm", L("admin.place_remove"), `{first.label} ({first.type} {first.name})`) and may(p, "place") then
 					local ok, why = Core.places.remove(id)
 					tell(ok, why, L("done.place_removed", { id = id }))
 					return "close"
@@ -1387,7 +1409,7 @@ function then_next(p, place, scope)
 				if spawn.name == place.name then return end
 			end
 		end
-		local choice = p:menu({
+		local choice = question(p, "menu", {
 			title = type_label(next_),
 			subtitle = L("admin.place_next", { label = place.label, next = type_label(next_), about = type_about(next_) }),
 			items = { { label = L("admin.place_next_here"), icon = "plus", value = "here" }, { label = L("admin.place_next_later"), value = "later" } },
@@ -1405,7 +1427,7 @@ function then_next(p, place, scope)
 			end
 		end
 		local heading = heading_of(p)
-		if not may(p, "place") then return end
+		if not heading or not may(p, "place") then return end
 		local made, why = Core.places.add({ type = next_, name = name, x = at.x, y = at.y, z = at.z, heading = heading })
 		if not made then
 			return p:notify(L("error." .. tostring(why)), "error")
@@ -1445,7 +1467,7 @@ local function put_here(p, type_: string, scope)
 		end
 	end
 	local text = scope.job and L("admin.place_here_for", { job = scope_label(scope) }) or L("admin.place_here")
-	local form = p:input({ title = type_label(type_), text = text, fields = fields, confirm = L("admin.place_create") })
+	local form = question(p, "input", { title = type_label(type_), text = text, fields = fields, confirm = L("admin.place_create") })
 	local at = form and may(p, "place") and p:position()
 	if not at then
 		return
@@ -1453,7 +1475,7 @@ local function put_here(p, type_: string, scope)
 	-- Kept as it came, the label stays the type's own, in whatever language the server has then.
 	local label = form.label ~= type_label(type_) and form.label or nil
 	local heading = heading_of(p)
-	if not may(p, "place") then return end
+	if not heading or not may(p, "place") then return end
 	local place, why = Core.places.add({ type = type_, name = form.name, label = label, x = at.x, y = at.y, z = at.z, heading = heading })
 	if not place then
 		return p:notify(L("error." .. tostring(why)), "error")
@@ -1661,7 +1683,7 @@ function pick_blip(p, placeOnly: boolean?)
 			end
 			table.insert(items, { label = label, description = if label ~= name then name else nil, blip = name, value = name })
 		end
-		local icon, _, back = p:menu({ title = families[family].label, items = items })
+		local icon, _, back = question(p, "menu", { title = families[family].label, items = items })
 		if icon or not back then
 			return icon
 		end
@@ -1684,7 +1706,7 @@ local function blip_form(p, place)
 	if not can_edit(p) then
 		return nil
 	end
-	local form = p:input({
+	local form = question(p, "input", {
 		title = place and place.label or L("admin.blip_new"),
 		text = not place and L("admin.place_here") or nil,
 		fields = {
@@ -1753,7 +1775,7 @@ local function edit_blip(p, id)
 			table.insert(items, { label = L("admin.place_move"), value = "move" })
 			table.insert(items, { label = L("admin.place_remove"), value = "remove" })
 		end
-		local action = p:menu({ title = place.label, subtitle = blip_about(place), items = items })
+		local action = question(p, "menu", { title = place.label, subtitle = blip_about(place), items = items })
 		if not action or not can_edit(p) then
 			return
 		end
@@ -1765,7 +1787,7 @@ local function edit_blip(p, id)
 		elseif action == "colour" then
 			input = pick_colour(p, icon)
 		elseif action == "remove" then
-			input = p:confirm(L("admin.place_remove"), place.label)
+			input = question(p, "confirm", L("admin.place_remove"), place.label)
 		else
 			input = true
 		end
@@ -1861,7 +1883,7 @@ local function staff_log(p)
 		elseif #records == 0 then
 			rows[1] = { label = L("admin.log_empty"), disabled = true }
 		end
-		local value, item = p:menu({ title = L("admin.log"), items = rows })
+		local value, item = question(p, "menu", { title = L("admin.log"), items = rows })
 		if not value or not Admin.allowed(p, "log") then
 			return
 		elseif value == "older" then
@@ -1890,7 +1912,7 @@ local function map(p)
 		end
 		if may(p, "setspawn") then
 			table.insert(lines, { label = L("admin.setspawn"), description = L("admin.setspawn_about"), icon = "home", run = function()
-				if p:confirm(L("admin.setspawn"), L("admin.setspawn_about")) then
+				if question(p, "confirm", L("admin.setspawn"), L("admin.setspawn_about")) then
 					run(p, "setspawn")
 				end
 			end })

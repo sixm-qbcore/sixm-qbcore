@@ -3,14 +3,16 @@ local function lang()return cfg.text[LM.locale(cfg.locale)] or cfg.text.en end
 local tr=LM.messages(lang,cfg.text.en)
 local function label(group,id)return (lang()[group] or {})[id] or cfg.text.en[group][id] or id end
 local order={"top","jacket","whole","legs","shoes","hat","eyes","face","wrist","neck"}
+-- The parts of leonidamp_character's screen, and where ours are worn.
+local parts={jacket="jacket",top="top",dress="whole",legs="legs",shoes="shoes",gloves="wrist",hat="hat",glasses="eyes",mask="face",neck="neck",piercing="neck",watch="wrist",bracelet="wrist",ring="wrist"}
 local exclusive={whole={"top","legs"},legs={"whole"},top={"whole"}}
 local prices={}
-for category,key in {jacket="jacket",top="top",dress="whole",legs="legs",shoes="shoes",gloves="wrist",hat="hat",glasses="eyes",mask="face",neck="neck",piercing="neck",watch="wrist",bracelet="wrist",ring="wrist"}do
+for category,key in parts do
  prices[category]=cfg.prices[key] or 0
 end
 local catalogs={}
 for id,sections in Clothes do
- local catalog={owner={},groups={}}
+ local catalog={owner={},kind={},groups={}}
  catalogs[id]=catalog
  for key,collection in sections do
   local models={}
@@ -20,10 +22,15 @@ for id,sections in Clothes do
     if index==1 then continue end
     local colors=variants:split(" ")
     table.insert(models,{category=family[1],index=index-1,colors=colors})
-    for _,hash in colors do catalog.owner[hash]=key end
+    for _,hash in colors do catalog.owner[hash]=key catalog.kind[hash]=family[1] end
    end
   end
  end
+end
+-- The right from Discord that a piece needs, or nil: that of its type, else that of where it is worn.
+local function needed(catalog,hash)
+ local rules=cfg.requires or {}
+ return rules[catalog.kind[hash]] or rules[catalog.owner[hash]]
 end
 local function body(p)return p.sex=="f" and "f" or "m" end
 local function compatible(p)
@@ -92,7 +99,8 @@ local function fitting(s,key)
    local inUse=table.find(model.colors,s.look[key])
    if inUse and not position then position=i+offset end
    local count=#model.colors
-   rows[offset+i]={value=i,label=tr("style",{type=label("types",model.category),n=model.index}),
+   local why=not inUse and LM.discord.missing(s.user,needed(s.catalog,model.colors[1])) or nil
+   rows[offset+i]={value=i,label=tr("style",{type=label("types",model.category),n=model.index}),description=why,disabled=why~=nil or nil,
     icon=inUse and "check" or nil,right=count>1 and tr("colours",{n=count}) or nil}
   end
   local selected=s.user:menu({at=position or 1,title=label("slots",key),subtitle=LM.currency(cfg.prices[key] or 0),items=rows})
@@ -104,8 +112,20 @@ local function fitting(s,key)
   position=selected+(s.look[key] and 1 or 0)
  end
 end
+-- What they put on here and may not have. What they wore when they came in is theirs.
+local function barred(s)
+ for _,key in order do
+  local id=s.look[key]
+  local why=id and id~=s.original[key] and LM.discord.missing(s.user,needed(s.catalog,id))
+  if why then return why end
+ end
+ return nil
+end
 local function checkout(s,cost)
  local p=s.user
+ if not LM.discord.at(p,s.shop)then return false end
+ local why=barred(s)
+ if why then p:notify(why,"error")return false end
  if cost>0 then
   local options={}
   for i,k in cfg.accounts do
@@ -114,6 +134,9 @@ local function checkout(s,cost)
   local field={type="select",name="account",required=true,options=options,default=options[1].value,label=tr("payWith")}
   local answer=p:input({title=tr("pay",{price=LM.currency(cost)}),fields={field}})
   if not answer or not table.find(cfg.accounts,answer.account) or not nearby(s) then return false end
+  if not LM.discord.at(p,s.shop)then return false end
+  why=barred(s)
+  if why then p:notify(why,"error")return false end
   local paid,err=p:removeMoney(answer.account,cost,tr("reason"))
   if not paid then p:notify(tr(err=="not_enough_money" and "poor" or "failed"),"error")return false end
  end
@@ -124,13 +147,24 @@ local function checkout(s,cost)
  p:notify(tr("failed"),"error")
  return false
 end
+-- For leonidamp_character: {pieces = {[hash] = right}, parts = {[part] = right}}, or nil when nothing needs one. Its screen
+-- has many pieces that our list lacks: for those the right of their part counts.
+local function locks(sex)
+ local rules=cfg.requires or {}
+ if next(rules)==nil then return nil end
+ local catalog,list=catalogs[sex=="f" and "f" or "m"],{pieces={},parts={}}
+ for hash in catalog.owner do list.pieces[hash]=needed(catalog,hash)end
+ for part,key in parts do list.parts[part]=rules[key]end
+ return list
+end
+provide("rights",locks)
 local function visit(p,place)
- local ok,handled=pcall(call,"leonidamp_character","shop",p.source,table.clone(prices))
+ local ok,handled=pcall(call,"leonidamp_character","shop",p.source,table.clone(prices),place.data and place.data.requires)
  if ok and handled~=nil then
   if handled==false then p:notify(tr("failed"),"error")end
   return
  end
- local s={user=p,shop=place,groups=catalogs[body(p)].groups}
+ local s={user=p,shop=place,catalog=catalogs[body(p)],groups=catalogs[body(p)].groups}
  if not compatible(p)then
   if not p:confirm(tr("bodyTitle"),tr("bodyText")) or not nearby(s)then return end
   if not p:setModel(cfg.bodies[body(p)])then return p:notify(tr("failed"),"error")end

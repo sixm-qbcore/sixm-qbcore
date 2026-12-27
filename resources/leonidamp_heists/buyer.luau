@@ -22,6 +22,7 @@ LM.registry.registerPlaceType("valuables_buyer", {
 	local offer = say("buyerOffer", { what = Loot.words({ money = 0, items = take }), money = LM.currency(total) })
 	if not LM.ui.confirm(p, say("buyer"), offer) then return end
 	if not p.source or not Heist.free(p) or not LM.character.isNear(p, place, place.radius + 3) then return end
+	if not LM.discord.at(p, place) then return end
 	-- Exactly what was offered: if some of it is gone meanwhile, nothing changes hands.
 	local sold = LM.inventory.exchange(p, { take = take, money = total, account = "dirty" }, say("buyer"))
 	if sold then p:notify(say("buyerPaid", { money = LM.currency(total) }), "success")

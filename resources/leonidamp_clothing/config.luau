@@ -8,6 +8,13 @@ Config = {
 	-- What one piece costs, by where it is worn. 0: free.
 	prices = { top = 35, jacket = 120, whole = 90, legs = 60, shoes = 80, hat = 25, eyes = 40, face = 20, wrist = 150, neck = 110 },
 
+	-- Rights of [discord.permissions] in server.toml that some clothes need to be bought, by where they are worn (as in
+	-- `prices`) or by their type (as in clothes.luau). What somebody has stays theirs, also without the right.
+	-- On the screen of leonidamp_character a slot covers all of its pieces (gloves and rings are "wrist", piercings
+	-- "neck"), a type only those that clothes.luau has.
+	-- { jacketfur = "vip.clothes", neck = "vip.clothes" }
+	requires = {},
+
 	-- The bodies that can wear them: the game lets scripts dress no others. The looks "Your own
 	-- clothes" of leonidamp_core/config/models.luau.
 	bodies = { m = "fbf1dae41545b75d", f = "6b13b6b43f959856" },

@@ -60,7 +60,7 @@ Edit `config.luau`, then run `restart leonidamp_craftbench`. Mistakes are named 
 | `settle` | Seconds between two looks at a piece the core gave no answer about |
 | `added.most`, `added.perHour` | Recipes of other resources: how many in all, and pieces an hour for those that name no limit |
 | `harmless` | Things in hand that may be made although the core counts them as weapons |
-| `Config.benches` | The kinds of bench. `jobs`: `{name = lowest grade}`, `duty`: only on duty |
+| `Config.benches` | The kinds of bench. `jobs`: `{name = lowest grade}`, `duty`: only on duty. `requires`: a right of `[discord.permissions]` in `server.toml`, also on a single recipe |
 | `Config.atHome` | Things made here that `leonidamp_residence` may put up in a home and give back |
 | `Config.categories` | The groups of the list, in order |
 | `Config.items` | Materials, tools and products of this resource, with weight and use |
@@ -118,7 +118,7 @@ Server side.
 | `homeThings()` | `{{item, label}}`: what of a bench can be put up in a home (`Config.atHome`) |
 | `recipes(source?)` | What the benches open to this player make; without a player, everything |
 | `handsOpen(source)`, `handsAct(source, what, a, b)`, `handsClose(source)` | For the Crafting tab of the pockets, which the core draws: explained above them in `server.luau`. Anyone else can use them for a screen of their own |
-| `addRecipe(spec)` | `true` and the id it has here, or nil and why: `bad_id`, `bad_bench`, `bad_category`, `bad_item`, `bad_count`, `bad_seconds`, `bad_needs`, `bad_tool`, `bad_limit`, `bad_label`, `full` |
+| `addRecipe(spec)` | `true` and the id it has here, or nil and why: `bad_id`, `bad_bench`, `bad_category`, `bad_item`, `bad_count`, `bad_seconds`, `bad_needs`, `bad_tool`, `bad_limit`, `bad_label`, `bad_requires`, `full` |
 
 A recipe of another resource:
 

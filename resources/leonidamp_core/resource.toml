@@ -1,6 +1,6 @@
 autostart = true
 description = "LeonidaMP framework: characters, money, jobs, items, vehicles"
-version = "0.4.2"
+version = "0.4.4"
 dependencies = ["weapons"]
 server_scripts = [
     "sdk/leonidamp.luau",

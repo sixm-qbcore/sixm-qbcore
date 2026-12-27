@@ -67,7 +67,7 @@ local function present(p,site)
  if not current(p) then return false end
  local u=player(p.source)
  if u and u.pos and u.zone==0 and not p.metadata.isDead and not p.metadata.cuffed then
-  if not site or p:isNear(site,math.max(cfg.reach,3+(tonumber(site.data.radius) or 0))) then return true end
+  if not site or p:isNear(site,math.max(cfg.reach,3+(tonumber(site.data.radius) or 0))) then return LM.discord.at(p,site) end
  end
  p:notify(tr("walkedAway"),"warning")
  return false
@@ -110,12 +110,16 @@ local function sanitize(p,value)
  if n and n<=cfg.length then return LM.lib.trim((value:gsub("%c"," ")))end
  p:notify(tr("tooLong",{max=cfg.length}),"error")
 end
+-- The words for a right from Discord they lack, or nil.
+local function barred(p,j)return LM.discord.missing(p,catalog[j] and catalog[j].requires)end
 local function submit(p,site,j)
  local form=prompt(p,j,true)
  if not form or not present(p,site) then return end
  local state=status(j)
  if not present(p,site) or p.job.name==j then return end
  if state~="hiring" then return p:notify(tr(state=="closed" and "closed" or "failed"),"warning") end
+ local why=barred(p,j)
+ if why then return p:notify(why,"error")end
  local text=sanitize(p,form.text or "")
  if not text or text=="" or find(p,j) then return end
  local own,total=0,0
@@ -151,6 +155,8 @@ local function hire(p,site,j,offer)
   if not offer.accepted or offer.at<cutoff() or find(p,j)~=offer then return end
  elseif status(j)~="public" then return end
  if not present(p,site) or previous~=p.job.name or cooldown(p) then return end
+ local why=barred(p,j)
+ if why then return p:notify(why,"error")end
  local id=p.citizenid
  local prior=deadline[id]
  deadline[id]=now()+cfg.pause
@@ -176,6 +182,10 @@ local function details(p,site,j)
  elseif item then option={label=tr("waiting"),disabled=true,icon="clock"}
  elseif state=="hiring" then option=button("apply","send")
  else option={label=tr(state),disabled=true}end
+ if option.value then
+  option.description=barred(p,j)
+  option.disabled=option.description~=nil or nil
+ end
  table.insert(rows,option)
  if item and not mine then table.insert(rows,button("withdraw","cross"))end
  local name=lookup(j).label

@@ -9,6 +9,10 @@ Config = {
 	account = "bank", -- what is paid from and paid into: "bank" or "cash"
 	limits = { own = 2, rent = 1 }, -- homes of one character. Those staff gave them count, but aren't refused
 	keys = 8, -- people with a key of one home, 0 to 16
+	-- Rights of [discord.permissions] in server.toml that a new owner or tenant needs, for every home or for single ones
+	-- by their number. Losing one takes nothing away: who has a home keeps it, its keys and what is in it, and goes on
+	-- paying rent. Staff may give a home to anyone. { buy = "vip.homes", rent = nil, homes = { [12] = "vip.villa" } }
+	requires = {},
 
 	-- The city buys a home back for this share of the price its first owner paid, 0 to 1. 0: it doesn't.
 	-- Homes that staff gave away, or that one player sold to another, keep the price the city was last paid for them.
