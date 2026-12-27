@@ -7,6 +7,12 @@
 
 LeonidaMP is an independent GTA VI multiplayer platform. Join a roleplay city, host a private session with friends or build a community around your own rules.
 
+## Testing preview
+
+[LeonidaMP 1.2.0 RC1 downloads and source](https://github.com/sixm-qbcore/sixm-qbcore/releases/tag/v1.2.0-rc.1) | [54 resources and screenshots](https://github.com/sixm-qbcore/sixm-qbcore/tree/v1.2.0-rc.1) | [Discord setup](https://github.com/sixm-qbcore/sixm-qbcore/tree/v1.2.0-rc.1/docs/discord-integration)
+
+Use a separate test environment. Production identity activation and live game, Discord and Linux checks are pending. Keep live cities on stable.
+
 ## Downloads
 
 | Package | Download | Get started |
